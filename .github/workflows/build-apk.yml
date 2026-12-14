@@ -1,14 +1,24 @@
-name: Build Android APK & Web Preview
+name: Web Preview & Android APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build Android APK juga?'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
   pages: write
   id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
 
 jobs:
   build_web:
@@ -37,7 +47,7 @@ jobs:
         run: flutter test
 
       - name: Build Web (Release)
-        run: flutter build web --release --base-href "/catatan-kasbon/"
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -59,6 +69,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   build_apk:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
     runs-on: ubuntu-latest
 
     steps:
