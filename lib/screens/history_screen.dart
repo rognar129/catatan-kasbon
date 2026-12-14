@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/petty_cash_store.dart';
 import '../models/petty_cash_models.dart';
 import '../utils/formatters.dart';
+import '../widgets/transaction_badge.dart';
 import '../widgets/transaction_sheets.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -79,6 +80,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       elevation: 0,
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
+                        leading: TransactionBadgeAvatar(type: tx.type),
                         onTap: tx.isDraft
                             ? () => showCompleteDraftSheet(
                                   context,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/petty_cash_store.dart';
 import '../models/petty_cash_models.dart';
 import '../utils/formatters.dart';
+import '../widgets/transaction_badge.dart';
 import '../widgets/transaction_sheets.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -293,38 +294,11 @@ class _TransactionTile extends StatelessWidget {
     final isPersonal = tx.fundingSource == FundingSource.personalCash &&
         tx.type == TransactionType.expense;
 
-    final Color badgeBg;
-    final Color badgeFg;
-    final IconData badgeIcon;
-    switch (tx.type) {
-      case TransactionType.topUp:
-      case TransactionType.kasbonReturn:
-        badgeBg = Colors.green.shade50;
-        badgeFg = Colors.green.shade700;
-        badgeIcon = Icons.arrow_downward;
-      case TransactionType.kasbonOut:
-        badgeBg = Colors.indigo.shade50;
-        badgeFg = Colors.indigo.shade700;
-        badgeIcon = Icons.group_outlined;
-      case TransactionType.expense:
-        badgeBg = Colors.deepOrange.shade50;
-        badgeFg = Colors.deepOrange.shade700;
-        badgeIcon = Icons.shopping_bag_outlined;
-      case TransactionType.reimbursePersonal:
-        badgeBg = Colors.teal.shade50;
-        badgeFg = Colors.teal.shade700;
-        badgeIcon = Icons.check_circle_outline;
-    }
-
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: badgeBg,
-          foregroundColor: badgeFg,
-          child: Icon(badgeIcon),
-        ),
+        leading: TransactionBadgeAvatar(type: tx.type),
         title: Text(
           tx.note,
           maxLines: 1,
