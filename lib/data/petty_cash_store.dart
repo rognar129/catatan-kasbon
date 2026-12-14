@@ -127,11 +127,12 @@ class PettyCashStore extends ChangeNotifier {
     required int amount,
     required String note,
     String? receiptPath,
+    DateTime? createdAt,
   }) async {
     _transactions.add(
       PettyCashTransaction(
         id: _nextId('tx'),
-        createdAt: DateTime.now(),
+        createdAt: createdAt ?? DateTime.now(),
         type: TransactionType.topUp,
         fundingSource: FundingSource.officeCash,
         amount: amount,
@@ -152,11 +153,12 @@ class PettyCashStore extends ChangeNotifier {
     required String note,
     String? receiptPath,
     bool isDraft = false,
+    DateTime? createdAt,
   }) async {
     _transactions.add(
       PettyCashTransaction(
         id: _nextId('tx'),
-        createdAt: DateTime.now(),
+        createdAt: createdAt ?? DateTime.now(),
         type: TransactionType.expense,
         fundingSource: fundingSource,
         amount: amount,
@@ -178,6 +180,7 @@ class PettyCashStore extends ChangeNotifier {
     required String note,
     required FundingSource fundingSource,
     String? receiptPath,
+    DateTime? createdAt,
   }) async {
     final idx = _transactions.indexWhere((t) => t.id == txId);
     if (idx == -1) return;
@@ -187,8 +190,10 @@ class PettyCashStore extends ChangeNotifier {
       note: note.isEmpty ? '-' : note,
       fundingSource: fundingSource,
       receiptPath: receiptPath ?? _transactions[idx].receiptPath,
+      createdAt: createdAt ?? _transactions[idx].createdAt,
       isDraft: false,
     );
+    _sortAll();
     notifyListeners();
     await _persist();
   }
@@ -298,9 +303,10 @@ class PettyCashStore extends ChangeNotifier {
     required String memberName,
     required int amount,
     required String purpose,
+    DateTime? createdAt,
   }) async {
     final kasbonId = _nextId('kb');
-    final now = DateTime.now();
+    final now = createdAt ?? DateTime.now();
 
     _kasbons.add(
       KasbonRecord(

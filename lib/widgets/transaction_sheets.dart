@@ -27,6 +27,49 @@ Future<String?> _pickReceiptImage(BuildContext context) async {
   return file?.path;
 }
 
+Future<DateTime?> _pickDateTime(
+  BuildContext context,
+  DateTime initial,
+) async {
+  final date = await showDatePicker(
+    context: context,
+    initialDate: initial,
+    firstDate: DateTime(2020),
+    lastDate: DateTime(2100),
+  );
+  if (date == null || !context.mounted) return null;
+
+  final time = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(initial),
+  );
+  if (time == null) {
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+      initial.hour,
+      initial.minute,
+    );
+  }
+  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+}
+
+Widget _dateTimePickerTile(
+  BuildContext context,
+  DateTime value,
+  ValueChanged<DateTime> onChanged,
+) {
+  return OutlinedButton.icon(
+    onPressed: () async {
+      final picked = await _pickDateTime(context, value);
+      if (picked != null) onChanged(picked);
+    },
+    icon: const Icon(Icons.calendar_today_outlined, size: 18),
+    label: Text('Tanggal & Jam: ${formatShortDate(value)}'),
+  );
+}
+
 Future<void> showQuickDraftSheet(
   BuildContext context,
   PettyCashStore store,
@@ -34,6 +77,7 @@ Future<void> showQuickDraftSheet(
   final amountCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   var source = FundingSource.officeCash;
+  var selectedDate = DateTime.now();
   String? receiptPath;
 
   await showModalBottomSheet<void>(
@@ -101,6 +145,12 @@ Future<void> showQuickDraftSheet(
                   ),
                 ),
                 const SizedBox(height: 12),
+                _dateTimePickerTile(
+                  ctx,
+                  selectedDate,
+                  (d) => setState(() => selectedDate = d),
+                ),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final picked = await _pickReceiptImage(ctx);
@@ -131,6 +181,7 @@ Future<void> showQuickDraftSheet(
                       note: noteCtrl.text.trim(),
                       receiptPath: receiptPath,
                       isDraft: true,
+                      createdAt: selectedDate,
                     );
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
@@ -151,61 +202,73 @@ Future<void> showTopUpSheet(
 ) async {
   final amountCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
+  var selectedDate = DateTime.now();
 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Terima Dana dari Kantor',
-              style: Theme.of(ctx).textTheme.titleLarge,
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: amountCtrl,
-              keyboardType: TextInputType.number,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Nominal Diterima (Rp)',
-                prefixText: 'Rp ',
-                border: OutlineInputBorder(),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Terima Dana dari Kantor',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nominal Diterima (Rp)',
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Keterangan (mis. Drop kas minggu ini)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _dateTimePickerTile(
+                  ctx,
+                  selectedDate,
+                  (d) => setState(() => selectedDate = d),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () async {
+                    final amount = _parseAmount(amountCtrl.text);
+                    if (amount <= 0) return;
+                    await store.addTopUp(
+                      amount: amount,
+                      note: noteCtrl.text.trim(),
+                      createdAt: selectedDate,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Simpan Dana Masuk'),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Keterangan (mis. Drop kas minggu ini)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () async {
-                final amount = _parseAmount(amountCtrl.text);
-                if (amount <= 0) return;
-                await store.addTopUp(
-                  amount: amount,
-                  note: noteCtrl.text.trim(),
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Simpan Dana Masuk'),
-            ),
-          ],
-        ),
+          );
+        },
       );
     },
   );
@@ -219,6 +282,7 @@ Future<void> showDirectExpenseSheet(
   final noteCtrl = TextEditingController();
   var source = FundingSource.officeCash;
   var category = _expenseCategories.first;
+  var selectedDate = DateTime.now();
   String? receiptPath;
 
   await showModalBottomSheet<void>(
@@ -294,6 +358,12 @@ Future<void> showDirectExpenseSheet(
                     ),
                   ),
                   const SizedBox(height: 12),
+                  _dateTimePickerTile(
+                    ctx,
+                    selectedDate,
+                    (d) => setState(() => selectedDate = d),
+                  ),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () async {
                       final picked = await _pickReceiptImage(ctx);
@@ -323,6 +393,7 @@ Future<void> showDirectExpenseSheet(
                         category: category,
                         note: noteCtrl.text.trim(),
                         receiptPath: receiptPath,
+                        createdAt: selectedDate,
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
                     },
@@ -345,73 +416,86 @@ Future<void> showAddKasbonSheet(
   final memberCtrl = TextEditingController();
   final amountCtrl = TextEditingController();
   final purposeCtrl = TextEditingController();
+  var selectedDate = DateTime.now();
 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Beri Kasbon ke Anggota Tim',
-              style: Theme.of(ctx).textTheme.titleLarge,
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: memberCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Nama Anggota Tim',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Nominal Diberikan (Rp)',
-                prefixText: 'Rp ',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: purposeCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Keperluan Belanja',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () async {
-                final amount = _parseAmount(amountCtrl.text);
-                final member = memberCtrl.text.trim();
-                final purpose = purposeCtrl.text.trim();
-                if (amount <= 0 || member.isEmpty) return;
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Beri Kasbon ke Anggota Tim',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: memberCtrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Anggota Tim',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Nominal Diberikan (Rp)',
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: purposeCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Keperluan Belanja',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _dateTimePickerTile(
+                  ctx,
+                  selectedDate,
+                  (d) => setState(() => selectedDate = d),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () async {
+                    final amount = _parseAmount(amountCtrl.text);
+                    final member = memberCtrl.text.trim();
+                    final purpose = purposeCtrl.text.trim();
+                    if (amount <= 0 || member.isEmpty) return;
 
-                await store.addKasbon(
-                  memberName: member,
-                  amount: amount,
-                  purpose: purpose.isEmpty ? 'Belanja operasional' : purpose,
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Catat Kasbon'),
+                    await store.addKasbon(
+                      memberName: member,
+                      amount: amount,
+                      purpose:
+                          purpose.isEmpty ? 'Belanja operasional' : purpose,
+                      createdAt: selectedDate,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Catat Kasbon'),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       );
     },
   );
@@ -580,6 +664,7 @@ Future<void> showCompleteDraftSheet(
   var category = _expenseCategories.contains(tx.category)
       ? tx.category
       : _expenseCategories.first;
+  var selectedDate = tx.createdAt;
   String? receiptPath = tx.receiptPath;
 
   await showModalBottomSheet<void>(
@@ -654,6 +739,12 @@ Future<void> showCompleteDraftSheet(
                     ),
                   ),
                   const SizedBox(height: 12),
+                  _dateTimePickerTile(
+                    ctx,
+                    selectedDate,
+                    (d) => setState(() => selectedDate = d),
+                  ),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () async {
                       final picked = await _pickReceiptImage(ctx);
@@ -684,6 +775,7 @@ Future<void> showCompleteDraftSheet(
                         note: noteCtrl.text.trim(),
                         fundingSource: source,
                         receiptPath: receiptPath,
+                        createdAt: selectedDate,
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
                     },

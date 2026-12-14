@@ -305,8 +305,10 @@ class _TransactionTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${tx.category} • ${isPersonal ? 'Uang Pribadi' : 'Kas Kantor'}${tx.isDraft ? ' • DRAFT' : ''}',
+          '${tx.category} • ${isPersonal ? 'Uang Pribadi' : 'Kas Kantor'}\n'
+          '${formatShortDate(tx.createdAt)}${tx.isDraft ? ' • DRAFT' : ''}',
         ),
+        isThreeLine: true,
         trailing: Text(
           '${isIncoming ? '+' : '-'}${formatRupiah(tx.amount)}',
           style: TextStyle(
