@@ -198,24 +198,42 @@ class DashboardScreen extends StatelessWidget {
           children: [
             Expanded(
               child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.green.shade50,
+                  foregroundColor: Colors.green.shade800,
+                ),
                 onPressed: () => showTopUpSheet(context, store),
-                icon: const Icon(Icons.add_card),
+                icon: Icon(Icons.add_card, color: Colors.green.shade700),
                 label: const Text('Terima'),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.deepOrange.shade50,
+                  foregroundColor: Colors.deepOrange.shade800,
+                ),
                 onPressed: () => showDirectExpenseSheet(context, store),
-                icon: const Icon(Icons.shopping_bag_outlined),
+                icon: Icon(
+                  Icons.shopping_bag_outlined,
+                  color: Colors.deepOrange.shade700,
+                ),
                 label: const Text('Belanja'),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.indigo.shade50,
+                  foregroundColor: Colors.indigo.shade800,
+                ),
                 onPressed: () => showAddKasbonSheet(context, store),
-                icon: const Icon(Icons.group_add_outlined),
+                icon: Icon(
+                  Icons.group_add_outlined,
+                  color: Colors.indigo.shade700,
+                ),
                 label: const Text('Kasbon'),
               ),
             ),
@@ -275,18 +293,37 @@ class _TransactionTile extends StatelessWidget {
     final isPersonal = tx.fundingSource == FundingSource.personalCash &&
         tx.type == TransactionType.expense;
 
+    final Color badgeBg;
+    final Color badgeFg;
+    final IconData badgeIcon;
+    switch (tx.type) {
+      case TransactionType.topUp:
+      case TransactionType.kasbonReturn:
+        badgeBg = Colors.green.shade50;
+        badgeFg = Colors.green.shade700;
+        badgeIcon = Icons.arrow_downward;
+      case TransactionType.kasbonOut:
+        badgeBg = Colors.indigo.shade50;
+        badgeFg = Colors.indigo.shade700;
+        badgeIcon = Icons.group_outlined;
+      case TransactionType.expense:
+        badgeBg = Colors.deepOrange.shade50;
+        badgeFg = Colors.deepOrange.shade700;
+        badgeIcon = Icons.shopping_bag_outlined;
+      case TransactionType.reimbursePersonal:
+        badgeBg = Colors.teal.shade50;
+        badgeFg = Colors.teal.shade700;
+        badgeIcon = Icons.check_circle_outline;
+    }
+
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          child: Icon(
-            isIncoming
-                ? Icons.arrow_downward
-                : tx.type == TransactionType.kasbonOut
-                    ? Icons.person_outline
-                    : Icons.arrow_upward,
-          ),
+          backgroundColor: badgeBg,
+          foregroundColor: badgeFg,
+          child: Icon(badgeIcon),
         ),
         title: Text(
           tx.note,
