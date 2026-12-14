@@ -11,7 +11,54 @@ permissions:
   id-token: write
 
 jobs:
-  build:
+  build_web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate web folder if missing
+        run: flutter create . --platforms=web --project-name catatan_kasbon
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build Web (Release)
+        run: flutter build web --release --base-href "/catatan-kasbon/"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy_pages:
+    needs: build_web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  build_apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -30,17 +77,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate platform folders if missing
-        run: flutter create . --platforms=android,web --project-name catatan_kasbon
+      - name: Generate android folder if missing
+        run: flutter create . --platforms=android --project-name catatan_kasbon
 
       - name: Install dependencies
         run: flutter pub get
-
-      - name: Analyze code
-        run: flutter analyze --no-fatal-infos
-
-      - name: Run tests
-        run: flutter test
 
       - name: Build APK (Release)
         run: flutter build apk --release
@@ -50,25 +91,3 @@ jobs:
         with:
           name: catatan-kasbon-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Build Web (Release)
-        run: flutter build web --release --base-href "/catatan-kasbon/"
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-
-  deploy_pages:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
