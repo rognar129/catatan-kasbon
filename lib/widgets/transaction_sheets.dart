@@ -566,3 +566,268 @@ Future<void> showSettleKasbonSheet(
     },
   );
 }
+
+Future<void> showCompleteDraftSheet(
+  BuildContext context,
+  PettyCashStore store,
+  PettyCashTransaction tx,
+) async {
+  final amountCtrl = TextEditingController(text: tx.amount.toString());
+  final noteCtrl = TextEditingController(
+    text: tx.note == 'Catat kilat (lengkapi nanti)' ? '' : tx.note,
+  );
+  var source = tx.fundingSource;
+  var category = _expenseCategories.contains(tx.category)
+      ? tx.category
+      : _expenseCategories.first;
+  String? receiptPath = tx.receiptPath;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Lengkapi Catatan Draft',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Nominal (Rp)',
+                      prefixText: 'Rp ',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<FundingSource>(
+                    segments: const [
+                      ButtonSegment(
+                        value: FundingSource.officeCash,
+                        label: Text('Uang Kantor'),
+                      ),
+                      ButtonSegment(
+                        value: FundingSource.personalCash,
+                        label: Text('Talangan Pribadi'),
+                      ),
+                    ],
+                    selected: {source},
+                    onSelectionChanged: (val) =>
+                        setState(() => source = val.first),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _expenseCategories
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => category = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Keterangan / Keperluan',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await _pickReceiptImage(ctx);
+                      if (picked != null) {
+                        setState(() => receiptPath = picked);
+                      }
+                    },
+                    icon: Icon(
+                      receiptPath == null
+                          ? Icons.photo_camera_outlined
+                          : Icons.check_circle_outline,
+                    ),
+                    label: Text(
+                      receiptPath == null
+                          ? 'Lampirkan Foto Nota'
+                          : 'Foto Nota Terlampir',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () async {
+                      final amount = _parseAmount(amountCtrl.text);
+                      if (amount <= 0) return;
+                      await store.completeDraftTransaction(
+                        txId: tx.id,
+                        amount: amount,
+                        category: category,
+                        note: noteCtrl.text.trim(),
+                        fundingSource: source,
+                        receiptPath: receiptPath,
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('Tandai Selesai'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+Future<void> showCashOpnameSheet(
+  BuildContext context,
+  PettyCashStore store,
+) async {
+  final physicalCtrl = TextEditingController();
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          final physical = _parseAmount(physicalCtrl.text);
+          final hasInput = physicalCtrl.text.trim().isNotEmpty;
+          final expected = store.officeCashBalance;
+          final diff = physical - expected;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Cek Uang Fisik (Cash Opname)',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Hitung uang tunai kantor yang benar-benar ada di dompet/amplopmu sekarang.',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 14),
+                  ListTile(
+                    tileColor: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    title: const Text('Saldo Catatan Aplikasi'),
+                    trailing: Text(
+                      formatRupiah(expected),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: physicalCtrl,
+                    keyboardType: TextInputType.number,
+                    autofocus: true,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Uang Fisik di Tangan (Rp)',
+                      prefixText: 'Rp ',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (hasInput) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: diff == 0
+                            ? Colors.green.shade50
+                            : Theme.of(ctx).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            diff == 0
+                                ? 'Cocok! Uang fisik sesuai dengan catatan.'
+                                : diff < 0
+                                    ? 'Uang fisik kurang ${formatRupiah(diff.abs())}'
+                                    : 'Uang fisik lebih ${formatRupiah(diff)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          if (diff < 0)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Kemungkinan ada pengeluaran atau kasbon yang lupa dicatat.',
+                              ),
+                            )
+                          else if (diff > 0)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Kemungkinan ada dana masuk/kembalian yang belum dicatat, atau uang pribadimu ikut tercampur.',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (diff != 0)
+                      FilledButton(
+                        onPressed: () async {
+                          await store.applyCashOpnameAdjustment(
+                            physicalAmount: physical,
+                            asDraft: diff < 0,
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        },
+                        child: Text(
+                          diff < 0
+                              ? 'Catat Selisih sebagai Draft'
+                              : 'Catat Penyesuaian Saldo',
+                        ),
+                      )
+                    else
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Selesai'),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}

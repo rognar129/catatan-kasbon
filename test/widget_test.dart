@@ -61,5 +61,20 @@ void main() {
     );
     expect(store.activeKasbonTotal, 0);
     expect(store.officeCashBalance, 750000);
+
+    await store.applyCashOpnameAdjustment(physicalAmount: 700000, asDraft: true);
+    expect(store.officeCashBalance, 700000);
+    expect(store.draftTransactions.length, 1);
+
+    final draft = store.draftTransactions.first;
+    await store.completeDraftTransaction(
+      txId: draft.id,
+      amount: 50000,
+      category: 'Kurir / Ongkir',
+      note: 'Ongkir dokumen',
+      fundingSource: FundingSource.officeCash,
+    );
+    expect(store.draftTransactions, isEmpty);
+    expect(store.buildCsvReport(), contains('Ongkir dokumen'));
   });
 }

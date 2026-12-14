@@ -26,6 +26,7 @@ class PettyCashTransaction {
     required this.category,
     required this.note,
     this.receiptPath,
+    this.receiptDriveUrl,
     this.isDraft = false,
     this.kasbonId,
     this.isReimbursed = false,
@@ -39,6 +40,7 @@ class PettyCashTransaction {
   final String category;
   final String note;
   final String? receiptPath;
+  final String? receiptDriveUrl;
   final bool isDraft;
   final String? kasbonId;
   final bool isReimbursed;
@@ -52,6 +54,7 @@ class PettyCashTransaction {
     String? category,
     String? note,
     String? receiptPath,
+    String? receiptDriveUrl,
     bool? isDraft,
     String? kasbonId,
     bool? isReimbursed,
@@ -65,6 +68,7 @@ class PettyCashTransaction {
       category: category ?? this.category,
       note: note ?? this.note,
       receiptPath: receiptPath ?? this.receiptPath,
+      receiptDriveUrl: receiptDriveUrl ?? this.receiptDriveUrl,
       isDraft: isDraft ?? this.isDraft,
       kasbonId: kasbonId ?? this.kasbonId,
       isReimbursed: isReimbursed ?? this.isReimbursed,
@@ -81,6 +85,7 @@ class PettyCashTransaction {
       'category': category,
       'note': note,
       'receiptPath': receiptPath,
+      'receiptDriveUrl': receiptDriveUrl,
       'isDraft': isDraft,
       'kasbonId': kasbonId,
       'isReimbursed': isReimbursed,
@@ -97,6 +102,7 @@ class PettyCashTransaction {
       category: json['category'] as String,
       note: json['note'] as String,
       receiptPath: json['receiptPath'] as String?,
+      receiptDriveUrl: json['receiptDriveUrl'] as String?,
       isDraft: json['isDraft'] as bool? ?? false,
       kasbonId: json['kasbonId'] as String?,
       isReimbursed: json['isReimbursed'] as bool? ?? false,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/petty_cash_store.dart';
 import '../models/petty_cash_models.dart';
 import '../utils/formatters.dart';
+import '../widgets/transaction_sheets.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, required this.store});
@@ -78,17 +79,37 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       elevation: 0,
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
+                        onTap: tx.isDraft
+                            ? () => showCompleteDraftSheet(
+                                  context,
+                                  widget.store,
+                                  tx,
+                                )
+                            : null,
                         title: Text(tx.note),
                         subtitle: Text(
                           '${tx.category} • ${formatShortDate(tx.createdAt)}'
-                          '${tx.isDraft ? ' • DRAFT' : ''}',
+                          '${tx.isDraft ? ' • DRAFT (Ketuk untuk lengkapi)' : ''}',
                         ),
-                        trailing: Text(
-                          '${isIncoming ? '+' : '-'}${formatRupiah(tx.amount)}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isIncoming ? Colors.green.shade700 : null,
-                          ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${isIncoming ? '+' : '-'}${formatRupiah(tx.amount)}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color:
+                                    isIncoming ? Colors.green.shade700 : null,
+                              ),
+                            ),
+                            if (tx.type != TransactionType.kasbonOut)
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, size: 20),
+                                tooltip: 'Hapus',
+                                onPressed: () =>
+                                    widget.store.deleteTransaction(tx.id),
+                              ),
+                          ],
                         ),
                       ),
                     );

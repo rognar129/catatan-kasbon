@@ -173,20 +173,125 @@ class PettyCashStore extends ChangeNotifier {
 
   Future<void> completeDraftTransaction({
     required String txId,
+    required int amount,
     required String category,
     required String note,
     required FundingSource fundingSource,
+    String? receiptPath,
   }) async {
     final idx = _transactions.indexWhere((t) => t.id == txId);
     if (idx == -1) return;
     _transactions[idx] = _transactions[idx].copyWith(
+      amount: amount,
       category: category,
-      note: note,
+      note: note.isEmpty ? '-' : note,
       fundingSource: fundingSource,
+      receiptPath: receiptPath ?? _transactions[idx].receiptPath,
       isDraft: false,
     );
     notifyListeners();
     await _persist();
+  }
+
+  Future<void> deleteTransaction(String txId) async {
+    _transactions.removeWhere((t) => t.id == txId);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updateTransactionDriveUrl(String txId, String driveUrl) async {
+    final idx = _transactions.indexWhere((t) => t.id == txId);
+    if (idx == -1) return;
+    _transactions[idx] = _transactions[idx].copyWith(receiptDriveUrl: driveUrl);
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Mencocokkan uang fisik dengan saldo aplikasi dan mencatat selisihnya.
+  Future<void> applyCashOpnameAdjustment({
+    required int physicalAmount,
+    bool asDraft = false,
+  }) async {
+    final diff = physicalAmount - officeCashBalance;
+    if (diff == 0) return;
+
+    if (diff < 0) {
+      _transactions.add(
+        PettyCashTransaction(
+          id: _nextId('tx'),
+          createdAt: DateTime.now(),
+          type: TransactionType.expense,
+          fundingSource: FundingSource.officeCash,
+          amount: diff.abs(),
+          category: 'Penyesuaian Opname',
+          note: asDraft
+              ? 'Selisih kurang saat cek fisik (lengkapi catatan)'
+              : 'Selisih kurang saat cek fisik uang tunai',
+          isDraft: asDraft,
+        ),
+      );
+    } else {
+      _transactions.add(
+        PettyCashTransaction(
+          id: _nextId('tx'),
+          createdAt: DateTime.now(),
+          type: TransactionType.topUp,
+          fundingSource: FundingSource.officeCash,
+          amount: diff,
+          category: 'Penyesuaian Opname',
+          note: 'Selisih lebih saat cek fisik uang tunai',
+        ),
+      );
+    }
+    _sortAll();
+    notifyListeners();
+    await _persist();
+  }
+
+  String buildCsvReport() {
+    String esc(String v) => '"${v.replaceAll('"', '""')}"';
+    final buf = StringBuffer();
+    buf.writeln('RINGKASAN PETTY CASH');
+    buf.writeln('Kas Kantor di Tangan,$officeCashBalance');
+    buf.writeln('Uang di Tim (Kasbon Aktif),$activeKasbonTotal');
+    buf.writeln('Talangan Pribadi Belum Diganti,$unreimbursedPersonalTotal');
+    buf.writeln('');
+    buf.writeln(
+      'ID,Tanggal,Jenis,Sumber Dana,Kategori,Nominal,Keterangan,Status,Link Nota',
+    );
+    for (final tx in _transactions) {
+      buf.writeln([
+        esc(tx.id),
+        esc(tx.createdAt.toIso8601String()),
+        esc(tx.type.name),
+        esc(tx.fundingSource == FundingSource.officeCash
+            ? 'Kas Kantor'
+            : 'Uang Pribadi'),
+        esc(tx.category),
+        tx.amount.toString(),
+        esc(tx.note),
+        esc(tx.isDraft ? 'Draft' : 'Selesai'),
+        esc(tx.receiptDriveUrl ?? ''),
+      ].join(','));
+    }
+    buf.writeln('');
+    buf.writeln(
+      'ID Kasbon,Tanggal Beri,Anggota Tim,Keperluan,Nominal Awal,Status,Total Belanja,Sisa,Kembalian Diterima',
+    );
+    for (final kb in _kasbons) {
+      buf.writeln([
+        esc(kb.id),
+        esc(kb.createdAt.toIso8601String()),
+        esc(kb.memberName),
+        esc(kb.purpose),
+        kb.initialAmount.toString(),
+        esc(kb.status == KasbonStatus.active ? 'Berjalan' : 'Selesai'),
+        kb.spentAmount.toString(),
+        kb.returnedAmount.toString(),
+        esc(kb.isChangeReturned ? 'Ya' : 'Belum'),
+      ].join(','));
+    }
+    return buf.toString();
   }
 
   Future<void> addKasbon({

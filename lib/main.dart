@@ -3,6 +3,7 @@ import 'data/petty_cash_store.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/kasbon_screen.dart';
+import 'screens/sync_screen.dart';
 import 'screens/talangan_screen.dart';
 import 'widgets/transaction_sheets.dart';
 
@@ -65,6 +66,7 @@ class _HomeShellState extends State<HomeShell> {
           KasbonScreen(store: _store),
           TalanganScreen(store: _store),
           HistoryScreen(store: _store),
+          SyncScreen(store: _store),
         ];
 
         return Scaffold(
@@ -128,6 +130,11 @@ class _HomeShellState extends State<HomeShell> {
               NavigationDestination(
                 icon: Icon(Icons.history),
                 label: 'Riwayat',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.cloud_sync_outlined),
+                selectedIcon: Icon(Icons.cloud_sync),
+                label: 'Sync',
               ),
             ],
           ),
