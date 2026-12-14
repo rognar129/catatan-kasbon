@@ -1,9 +1,14 @@
-name: Build Android APK
+name: Build Android APK & Web Preview
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
   build:
@@ -45,3 +50,25 @@ jobs:
         with:
           name: catatan-kasbon-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Build Web (Release)
+        run: flutter build web --release --base-href "/catatan-kasbon/"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy_pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
