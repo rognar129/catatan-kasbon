@@ -94,7 +94,10 @@ class GoogleSheetsService {
       final cfg = await loadConfig();
       if (kIsWeb && cfg.webClientId.isEmpty) return null;
       final client = _getSignIn(cfg.webClientId);
-      return await client.signInSilently();
+      return await client.signInSilently().timeout(
+            const Duration(seconds: 1),
+            onTimeout: () => null,
+          );
     } catch (_) {
       return null;
     }

@@ -13,6 +13,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const CatatanKasbonApp());
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
     expect(find.text('Masuk dengan Google'), findsOneWidget);
