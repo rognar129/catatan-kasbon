@@ -7,20 +7,29 @@ import '../services/google_sheets_service.dart';
 import '../utils/formatters.dart';
 
 class SyncScreen extends StatefulWidget {
-  const SyncScreen({super.key, required this.store});
+  const SyncScreen({
+    super.key,
+    required this.store,
+    required this.googleService,
+    required this.account,
+    required this.onAccountChanged,
+    required this.onLogoutToLanding,
+  });
 
   final PettyCashStore store;
+  final GoogleSheetsService googleService;
+  final GoogleSignInAccount? account;
+  final ValueChanged<GoogleSignInAccount?> onAccountChanged;
+  final VoidCallback onLogoutToLanding;
 
   @override
   State<SyncScreen> createState() => _SyncScreenState();
 }
 
 class _SyncScreenState extends State<SyncScreen> {
-  final GoogleSheetsService _service = GoogleSheetsService();
   final _webClientCtrl = TextEditingController();
   final _sheetIdCtrl = TextEditingController();
 
-  GoogleSignInAccount? _account;
   DateTime? _lastSyncedAt;
   bool _isBusy = false;
   String? _statusMessage;
@@ -39,7 +48,7 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   Future<void> _loadConfig() async {
-    final cfg = await _service.loadConfig();
+    final cfg = await widget.googleService.loadConfig();
     if (!mounted) return;
     setState(() {
       _webClientCtrl.text = cfg.webClientId;
@@ -54,14 +63,16 @@ class _SyncScreenState extends State<SyncScreen> {
       _statusMessage = null;
     });
     try {
-      await _service.saveConfig(
+      await widget.googleService.saveConfig(
         webClientId: _webClientCtrl.text,
         spreadsheetId: _sheetIdCtrl.text,
       );
-      final acc = await _service.signIn(webClientId: _webClientCtrl.text);
+      final acc = await widget.googleService.signIn(
+        webClientId: _webClientCtrl.text,
+      );
       if (!mounted) return;
+      widget.onAccountChanged(acc);
       setState(() {
-        _account = acc;
         _statusMessage =
             acc == null ? 'Login dibatalkan.' : 'Terhubung: ${acc.email}';
       });
@@ -73,79 +84,80 @@ class _SyncScreenState extends State<SyncScreen> {
     }
   }
 
-  Future<void> _handleSync() async {
-    final acc = _account;
+  Future<void> _handleBackup() async {
+    final acc = widget.account;
     if (acc == null) return;
     setState(() {
       _isBusy = true;
-      _statusMessage = 'Mengunggah data & nota ke Google Drive...';
+      _statusMessage = 'Mencadangkan data & foto nota ke Google Drive...';
     });
     try {
-      await _service.saveConfig(
+      await widget.googleService.saveConfig(
         webClientId: _webClientCtrl.text,
         spreadsheetId: _sheetIdCtrl.text,
       );
-      final sheetId = await _service.syncToGoogle(
+      final sheetId = await widget.googleService.syncToGoogle(
         store: widget.store,
         account: acc,
       );
-      final cfg = await _service.loadConfig();
+      final cfg = await widget.googleService.loadConfig();
       if (!mounted) return;
       setState(() {
         _sheetIdCtrl.text = sheetId;
         _lastSyncedAt = cfg.lastSyncedAt;
         _statusMessage =
-            'Berhasil sync ke Google Sheets! ID Spreadsheet: $sheetId';
+            'Backup berhasil! Google Sheets siap dibuka & dibagikan.';
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _statusMessage = 'Gagal sync: $e');
+      setState(() => _statusMessage = 'Gagal backup: $e');
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
   }
 
-  Future<void> _copyCsv() async {
-    final csv = widget.store.buildCsvReport();
-    await Clipboard.setData(ClipboardData(text: csv));
+  Future<void> _copyText(String text, String snackMessage) async {
+    await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Data CSV disalin! Bisa langsung ditempel (Paste) di Google Sheets / Excel.',
-        ),
-      ),
-    );
-  }
-
-  Future<void> _copySheetUrl() async {
-    final id = _sheetIdCtrl.text.trim();
-    if (id.isEmpty) return;
-    final url = 'https://docs.google.com/spreadsheets/d/$id';
-    await Clipboard.setData(ClipboardData(text: url));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Link disalin: $url')),
+      SnackBar(content: Text(snackMessage)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final sheetId = _sheetIdCtrl.text.trim();
+    final acc = widget.account;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Text(
-          'Sync Google Drive & Sheets',
-          style: theme.textTheme.titleLarge,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Simpan catatan ke file Google Spreadsheet di Google Drive-mu (4 tab: Ringkasan, Mutasi_Kas, Kasbon_Tim, Talangan_Pribadi) beserta foto nota.',
-          style: theme.textTheme.bodySmall,
+        Card(
+          elevation: 0,
+          color: colors.primaryContainer,
+          child: ListTile(
+            leading: Icon(Icons.smartphone, color: colors.onPrimaryContainer),
+            title: Text(
+              'Core Data Tersimpan di HP',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            subtitle: Text(
+              'Semua transaksi aman di perangkatmu. Google Sheets & Drive digunakan untuk backup dan berbagi laporan.',
+              style: TextStyle(color: colors.onPrimaryContainer),
+            ),
+          ),
         ),
         const SizedBox(height: 16),
+        Text(
+          'Backup ke Google Drive & Sheets',
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
         Card(
           elevation: 0,
           child: Padding(
@@ -157,7 +169,7 @@ class _SyncScreenState extends State<SyncScreen> {
                   TextField(
                     controller: _webClientCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Google Web Client ID (khusus preview Web)',
+                      labelText: 'Google Web Client ID (khusus browser)',
                       hintText: 'xxxx.apps.googleusercontent.com',
                       border: OutlineInputBorder(),
                     ),
@@ -169,10 +181,13 @@ class _SyncScreenState extends State<SyncScreen> {
                   decoration: InputDecoration(
                     labelText: 'Spreadsheet ID (kosongkan untuk buat baru)',
                     border: const OutlineInputBorder(),
-                    suffixIcon: _sheetIdCtrl.text.trim().isNotEmpty
+                    suffixIcon: sheetId.isNotEmpty
                         ? IconButton(
-                            onPressed: _copySheetUrl,
-                            icon: const Icon(Icons.copy),
+                            onPressed: () => _copyText(
+                              'https://docs.google.com/spreadsheets/d/$sheetId',
+                              'Link Google Sheets disalin!',
+                            ),
+                            icon: const Icon(Icons.share),
                             tooltip: 'Salin Link Google Sheets',
                           )
                         : null,
@@ -183,56 +198,55 @@ class _SyncScreenState extends State<SyncScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      'Terakhir sync: ${formatShortDate(_lastSyncedAt!)}',
+                      'Backup terakhir: ${formatShortDate(_lastSyncedAt!)}',
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
-                if (_account == null)
+                if (acc == null)
                   FilledButton.icon(
                     onPressed: _isBusy ? null : _handleSignIn,
                     icon: const Icon(Icons.login),
-                    label: const Text('Hubungkan Akun Google'),
+                    label: const Text('Hubungkan Akun Google untuk Backup'),
                   )
                 else ...[
                   Text(
-                    'Akun aktif: ${_account!.email}',
+                    'Akun Google: ${acc.email}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 10),
                   FilledButton.icon(
-                    onPressed: _isBusy ? null : _handleSync,
+                    onPressed: _isBusy ? null : _handleBackup,
                     icon: const Icon(Icons.cloud_upload_outlined),
-                    label: const Text('Sync ke Google Sheets Sekarang'),
+                    label: const Text('Backup Sekarang ke Google Sheets'),
                   ),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: _isBusy
-                        ? null
-                        : () async {
-                            await _service.signOut();
-                            if (!mounted) return;
-                            setState(() {
-                              _account = null;
-                              _statusMessage = 'Akun Google diputus.';
-                            });
-                          },
-                    child: const Text('Ganti / Putus Akun Google'),
-                  ),
+                  if (sheetId.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => _copyText(
+                        'https://docs.google.com/spreadsheets/d/$sheetId',
+                        'Link Google Sheets disalin, siap dibagikan!',
+                      ),
+                      icon: const Icon(Icons.share),
+                      label: const Text('Bagikan Link Google Sheets'),
+                    ),
+                  ],
                 ],
                 if (_statusMessage != null) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    _statusMessage!,
-                    style: theme.textTheme.bodySmall,
-                  ),
+                  Text(_statusMessage!, style: theme.textTheme.bodySmall),
                 ],
               ],
             ),
           ),
         ),
         const SizedBox(height: 16),
+        Text(
+          'Bagikan Laporan Cepat (Share)',
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
         Card(
           elevation: 0,
           child: Padding(
@@ -240,22 +254,35 @@ class _SyncScreenState extends State<SyncScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Export Cepat (Tanpa Setup Google Cloud)',
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Salin seluruh data transaksi & kasbon dalam format CSV untuk langsung ditempel ke Google Sheets atau Excel.',
-                ),
-                const SizedBox(height: 12),
                 FilledButton.tonalIcon(
-                  onPressed: _copyCsv,
+                  onPressed: () => _copyText(
+                    widget.store.buildWhatsAppSummary(),
+                    'Ringkasan laporan disalin! Siap ditempel ke WhatsApp.',
+                  ),
+                  icon: const Icon(Icons.chat_outlined),
+                  label: const Text('Salin Ringkasan untuk WhatsApp'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => _copyText(
+                    widget.store.buildCsvReport(),
+                    'Data CSV disalin! Siap ditempel ke Google Sheets / Excel.',
+                  ),
                   icon: const Icon(Icons.table_chart_outlined),
-                  label: const Text('Salin CSV ke Clipboard'),
+                  label: const Text('Salin Data CSV (Excel / Sheets)'),
                 ),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _isBusy ? null : widget.onLogoutToLanding,
+          icon: const Icon(Icons.logout),
+          label: Text(
+            acc != null
+                ? 'Keluar Akun Google (Kembali ke Landing Page)'
+                : 'Kembali ke Landing Page',
           ),
         ),
       ],

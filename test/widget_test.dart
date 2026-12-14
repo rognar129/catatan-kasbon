@@ -9,10 +9,16 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('App renders Petty Cash title and 3 balance cards', (
+  testWidgets('Landing page opens and enters HomeShell via local mode', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const CatatanKasbonApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
+    expect(find.text('Lanjut Mode Lokal (Simpan di HP)'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut Mode Lokal (Simpan di HP)'));
     await tester.pumpAndSettle();
 
     expect(find.text('Petty Cash Kantor'), findsOneWidget);
@@ -76,5 +82,6 @@ void main() {
     );
     expect(store.draftTransactions, isEmpty);
     expect(store.buildCsvReport(), contains('Ongkir dokumen'));
+    expect(store.buildWhatsAppSummary(), contains('LAPORAN PETTY CASH KANTOR'));
   });
 }

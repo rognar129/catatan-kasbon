@@ -299,6 +299,22 @@ class PettyCashStore extends ChangeNotifier {
     return buf.toString();
   }
 
+  String buildWhatsAppSummary() {
+    final buf = StringBuffer();
+    buf.writeln('*LAPORAN PETTY CASH KANTOR*');
+    buf.writeln('Kas Kantor di Tangan: $officeCashBalance');
+    buf.writeln('Uang di Tim (Kasbon): $activeKasbonTotal');
+    buf.writeln('Talangan Pribadi: $unreimbursedPersonalTotal');
+    if (activeKasbons.isNotEmpty) {
+      buf.writeln('');
+      buf.writeln('*Kasbon Berjalan:*');
+      for (final kb in activeKasbons) {
+        buf.writeln('- ${kb.memberName}: ${kb.initialAmount} (${kb.purpose})');
+      }
+    }
+    return buf.toString();
+  }
+
   Future<void> addKasbon({
     required String memberName,
     required int amount,

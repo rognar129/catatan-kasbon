@@ -41,6 +41,7 @@ class GoogleSheetsService {
   static const _spreadsheetIdKey = 'google_spreadsheet_id';
   static const _driveFolderIdKey = 'google_drive_folder_id';
   static const _lastSyncKey = 'google_last_sync_at';
+  static const _localModeKey = 'petty_cash_local_mode';
 
   static const _scopes = [
     sheets.SheetsApi.spreadsheetsScope,
@@ -78,19 +79,47 @@ class GoogleSheetsService {
     return _signIn!;
   }
 
+  Future<bool> isLocalMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_localModeKey) ?? false;
+  }
+
+  Future<void> setLocalMode(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_localModeKey, value);
+  }
+
+  Future<GoogleSignInAccount?> signInSilently() async {
+    try {
+      final cfg = await loadConfig();
+      if (kIsWeb && cfg.webClientId.isEmpty) return null;
+      final client = _getSignIn(cfg.webClientId);
+      return await client.signInSilently();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<GoogleSignInAccount?> signIn({required String webClientId}) async {
     if (kIsWeb && webClientId.trim().isEmpty) {
       throw StateError(
-        'Untuk preview di browser, isi Web Client ID Google Cloud terlebih dahulu.',
+        'Untuk login Google di browser, isi Web Client ID Google Cloud terlebih dahulu (atau pilih Mode Lokal HP).',
       );
     }
     _signIn = null;
     final client = _getSignIn(webClientId.trim());
-    return client.signIn();
+    final account = await client.signIn();
+    if (account != null) {
+      await setLocalMode(false);
+    }
+    return account;
   }
 
   Future<void> signOut() async {
-    await _signIn?.signOut();
+    try {
+      await _signIn?.signOut();
+    } catch (_) {}
+    await setLocalMode(false);
   }
 
   Future<String> syncToGoogle({

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'data/petty_cash_store.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/kasbon_screen.dart';
+import 'screens/landing_screen.dart';
 import 'screens/sync_screen.dart';
 import 'screens/talangan_screen.dart';
+import 'services/google_sheets_service.dart';
 import 'widgets/transaction_sheets.dart';
 
 void main() {
@@ -25,26 +28,30 @@ class CatatanKasbonApp extends StatelessWidget {
         colorSchemeSeed: Colors.teal,
         brightness: Brightness.light,
       ),
-      home: const HomeShell(),
+      home: const AppRoot(),
     );
   }
 }
 
-class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+class AppRoot extends StatefulWidget {
+  const AppRoot({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  State<AppRoot> createState() => _AppRootState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _AppRootState extends State<AppRoot> {
   final PettyCashStore _store = PettyCashStore();
-  int _currentIndex = 0;
+  final GoogleSheetsService _googleService = GoogleSheetsService();
+
+  bool _isReady = false;
+  bool _enteredApp = false;
+  GoogleSignInAccount? _account;
 
   @override
   void initState() {
     super.initState();
-    _store.load();
+    _bootstrap();
   }
 
   @override
@@ -53,32 +60,128 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  Future<void> _bootstrap() async {
+    await _store.load();
+    final silentAcc = await _googleService.signInSilently();
+    final localMode = await _googleService.isLocalMode();
+    if (!mounted) return;
+    setState(() {
+      _account = silentAcc;
+      _enteredApp = silentAcc != null || localMode;
+      _isReady = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isReady) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (!_enteredApp) {
+      return LandingScreen(
+        googleService: _googleService,
+        onSignedInGoogle: (acc) {
+          setState(() {
+            _account = acc;
+            _enteredApp = true;
+          });
+        },
+        onContinueLocal: () {
+          setState(() {
+            _enteredApp = true;
+          });
+        },
+      );
+    }
+
+    return HomeShell(
+      store: _store,
+      googleService: _googleService,
+      account: _account,
+      onAccountChanged: (acc) => setState(() => _account = acc),
+      onLogoutToLanding: () async {
+        await _googleService.signOut();
+        if (!mounted) return;
+        setState(() {
+          _account = null;
+          _enteredApp = false;
+        });
+      },
+    );
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({
+    super.key,
+    required this.store,
+    required this.googleService,
+    required this.account,
+    required this.onAccountChanged,
+    required this.onLogoutToLanding,
+  });
+
+  final PettyCashStore store;
+  final GoogleSheetsService googleService;
+  final GoogleSignInAccount? account;
+  final ValueChanged<GoogleSignInAccount?> onAccountChanged;
+  final VoidCallback onLogoutToLanding;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _currentIndex = 0;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _store,
+      listenable: widget.store,
       builder: (context, _) {
         final pages = [
           DashboardScreen(
-            store: _store,
+            store: widget.store,
             onNavigateTab: (idx) => setState(() => _currentIndex = idx),
           ),
-          KasbonScreen(store: _store),
-          TalanganScreen(store: _store),
-          HistoryScreen(store: _store),
-          SyncScreen(store: _store),
+          KasbonScreen(store: widget.store),
+          TalanganScreen(store: widget.store),
+          HistoryScreen(store: widget.store),
+          SyncScreen(
+            store: widget.store,
+            googleService: widget.googleService,
+            account: widget.account,
+            onAccountChanged: widget.onAccountChanged,
+            onLogoutToLanding: widget.onLogoutToLanding,
+          ),
         ];
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Petty Cash Kantor'),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Petty Cash Kantor'),
+                Text(
+                  widget.account != null
+                      ? widget.account!.email
+                      : 'Mode Lokal HP',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
             actions: [
               PopupMenuButton<String>(
                 onSelected: (value) async {
                   if (value == 'demo') {
-                    await _store.seedDemoData();
+                    await widget.store.seedDemoData();
                   } else if (value == 'clear') {
-                    await _store.clearAll();
+                    await widget.store.clearAll();
+                  } else if (value == 'landing') {
+                    widget.onLogoutToLanding();
                   }
                 },
                 itemBuilder: (context) => const [
@@ -90,20 +193,22 @@ class _HomeShellState extends State<HomeShell> {
                     value: 'clear',
                     child: Text('Kosongkan Semua Data'),
                   ),
+                  PopupMenuItem(
+                    value: 'landing',
+                    child: Text('Kembali ke Landing Page'),
+                  ),
                 ],
               ),
             ],
           ),
-          body: !_store.isLoaded
-              ? const Center(child: CircularProgressIndicator())
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: pages[_currentIndex],
-                  ),
-                ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: pages[_currentIndex],
+            ),
+          ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => showQuickDraftSheet(context, _store),
+            onPressed: () => showQuickDraftSheet(context, widget.store),
             icon: const Icon(Icons.flash_on),
             label: const Text('Catat Kilat'),
           ),
@@ -132,9 +237,9 @@ class _HomeShellState extends State<HomeShell> {
                 label: 'Riwayat',
               ),
               NavigationDestination(
-                icon: Icon(Icons.cloud_sync_outlined),
-                selectedIcon: Icon(Icons.cloud_sync),
-                label: 'Sync',
+                icon: Icon(Icons.cloud_upload_outlined),
+                selectedIcon: Icon(Icons.cloud_upload),
+                label: 'Backup',
               ),
             ],
           ),
