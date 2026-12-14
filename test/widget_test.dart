@@ -16,10 +16,13 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
+    final localBtn = find.text('Lanjut Mode Lokal (Simpan di HP)');
     expect(find.text('Masuk dengan Google'), findsOneWidget);
-    expect(find.text('Lanjut Mode Lokal (Simpan di HP)'), findsOneWidget);
+    expect(localBtn, findsOneWidget);
 
-    await tester.tap(find.text('Lanjut Mode Lokal (Simpan di HP)'));
+    await tester.ensureVisible(localBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(localBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Petty Cash Kantor'), findsOneWidget);
