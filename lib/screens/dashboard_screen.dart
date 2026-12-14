@@ -34,23 +34,21 @@ class DashboardScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.account_balance_wallet,
+                    Icon(
+                      Icons.account_balance_wallet,
+                      color: colors.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Kas Kantor di Tanganmu',
+                        style: theme.textTheme.titleMedium?.copyWith(
                           color: colors.onPrimaryContainer,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Kas Kantor di Tanganmu',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colors.onPrimaryContainer,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () => showCashOpnameSheet(context, store),
                       icon: const Icon(Icons.fact_check_outlined, size: 18),
