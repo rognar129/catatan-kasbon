@@ -276,16 +276,17 @@ class DashboardScreen extends StatelessWidget {
             ),
           )
         else
-          ...recent.map((tx) => _TransactionTile(tx: tx)),
+          ...recent.map((tx) => _TransactionTile(tx: tx, store: store)),
       ],
     );
   }
 }
 
 class _TransactionTile extends StatelessWidget {
-  const _TransactionTile({required this.tx});
+  const _TransactionTile({required this.tx, required this.store});
 
   final PettyCashTransaction tx;
+  final PettyCashStore store;
 
   @override
   Widget build(BuildContext context) {
@@ -298,6 +299,7 @@ class _TransactionTile extends StatelessWidget {
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
+        onTap: () => showTransactionDetailSheet(context, store, tx),
         leading: TransactionBadgeAvatar(type: tx.type),
         title: Text(
           tx.note,

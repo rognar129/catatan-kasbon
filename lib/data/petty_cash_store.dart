@@ -173,14 +173,15 @@ class PettyCashStore extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> completeDraftTransaction({
+  Future<void> updateTransaction({
     required String txId,
     required int amount,
     required String category,
     required String note,
     required FundingSource fundingSource,
-    String? receiptPath,
     DateTime? createdAt,
+    String? receiptPath,
+    bool? isDraft,
   }) async {
     final idx = _transactions.indexWhere((t) => t.id == txId);
     if (idx == -1) return;
@@ -191,11 +192,32 @@ class PettyCashStore extends ChangeNotifier {
       fundingSource: fundingSource,
       receiptPath: receiptPath ?? _transactions[idx].receiptPath,
       createdAt: createdAt ?? _transactions[idx].createdAt,
-      isDraft: false,
+      isDraft: isDraft ?? _transactions[idx].isDraft,
     );
     _sortAll();
     notifyListeners();
     await _persist();
+  }
+
+  Future<void> completeDraftTransaction({
+    required String txId,
+    required int amount,
+    required String category,
+    required String note,
+    required FundingSource fundingSource,
+    String? receiptPath,
+    DateTime? createdAt,
+  }) {
+    return updateTransaction(
+      txId: txId,
+      amount: amount,
+      category: category,
+      note: note,
+      fundingSource: fundingSource,
+      receiptPath: receiptPath,
+      createdAt: createdAt,
+      isDraft: false,
+    );
   }
 
   Future<void> deleteTransaction(String txId) async {

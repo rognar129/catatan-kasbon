@@ -1,8 +1,10 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/petty_cash_store.dart';
 import '../models/petty_cash_models.dart';
 import '../utils/formatters.dart';
+import 'transaction_badge.dart';
 
 const _expenseCategories = [
   'ATK',
@@ -922,4 +924,364 @@ Future<void> showCashOpnameSheet(
       );
     },
   );
+}
+
+String _txTypeLabel(TransactionType type) {
+  switch (type) {
+    case TransactionType.topUp:
+      return 'Terima Dana Kantor';
+    case TransactionType.expense:
+      return 'Belanja / Pengeluaran';
+    case TransactionType.kasbonOut:
+      return 'Kasbon ke Tim';
+    case TransactionType.kasbonReturn:
+      return 'Kembalian Kasbon';
+    case TransactionType.reimbursePersonal:
+      return 'Ganti Talangan Pribadi';
+  }
+}
+
+Future<void> showTransactionDetailSheet(
+  BuildContext context,
+  PettyCashStore store,
+  PettyCashTransaction tx,
+) async {
+  final isIncoming = tx.type == TransactionType.topUp ||
+      tx.type == TransactionType.kasbonReturn;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  TransactionBadgeAvatar(type: tx.type),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _txTypeLabel(tx.type),
+                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                        Text(
+                          formatShortDate(tx.createdAt),
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (tx.isDraft) const Chip(label: Text('DRAFT')),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '${isIncoming ? '+' : '-'}${formatRupiah(tx.amount)}',
+                style: Theme.of(ctx).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isIncoming ? Colors.green.shade700 : null,
+                    ),
+              ),
+              const Divider(height: 24),
+              _DetailRow(label: 'Kategori', value: tx.category),
+              _DetailRow(
+                label: 'Sumber Dana',
+                value: tx.fundingSource == FundingSource.officeCash
+                    ? 'Kas Kantor'
+                    : 'Uang Pribadi (Talangan)',
+              ),
+              _DetailRow(label: 'Keterangan', value: tx.note),
+              if (tx.receiptDriveUrl != null && tx.receiptDriveUrl!.isNotEmpty)
+                _DetailRow(
+                  label: 'Link Nota Drive',
+                  value: tx.receiptDriveUrl!,
+                ),
+              const SizedBox(height: 12),
+              Text(
+                'Foto Nota / Bukti',
+                style: Theme.of(ctx).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              if (tx.receiptPath != null && tx.receiptPath!.isNotEmpty)
+                _ReceiptPreview(receiptPath: tx.receiptPath!)
+              else
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Tidak ada foto nota terlampir.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  if (tx.type != TransactionType.kasbonOut) ...[
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await store.deleteTransaction(tx.id);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Hapus'),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showEditTransactionSheet(context, store, tx);
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(
+                        tx.isDraft ? 'Lengkapi Draft' : 'Edit Transaksi',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> showEditTransactionSheet(
+  BuildContext context,
+  PettyCashStore store,
+  PettyCashTransaction tx,
+) async {
+  final amountCtrl = TextEditingController(text: tx.amount.toString());
+  final noteCtrl = TextEditingController(
+    text: tx.note == 'Catat kilat (lengkapi nanti)' ? '' : tx.note,
+  );
+  var source = tx.fundingSource;
+  final categories = tx.type == TransactionType.topUp
+      ? ['Dana Kantor', 'Penyesuaian Opname', ..._expenseCategories]
+      : _expenseCategories;
+  var category =
+      categories.contains(tx.category) ? tx.category : categories.first;
+  var selectedDate = tx.createdAt;
+  String? receiptPath = tx.receiptPath;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tx.isDraft ? 'Lengkapi Draft' : 'Edit Transaksi',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Nominal (Rp)',
+                      prefixText: 'Rp ',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (tx.type == TransactionType.expense) ...[
+                    const SizedBox(height: 12),
+                    SegmentedButton<FundingSource>(
+                      segments: const [
+                        ButtonSegment(
+                          value: FundingSource.officeCash,
+                          label: Text('Uang Kantor'),
+                        ),
+                        ButtonSegment(
+                          value: FundingSource.personalCash,
+                          label: Text('Talangan Pribadi'),
+                        ),
+                      ],
+                      selected: {source},
+                      onSelectionChanged: (val) =>
+                          setState(() => source = val.first),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: categories
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => category = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Keterangan',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _dateTimePickerTile(
+                    ctx,
+                    selectedDate,
+                    (d) => setState(() => selectedDate = d),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await _pickReceiptImage(ctx);
+                      if (picked != null) {
+                        setState(() => receiptPath = picked);
+                      }
+                    },
+                    icon: Icon(
+                      receiptPath == null
+                          ? Icons.photo_camera_outlined
+                          : Icons.check_circle_outline,
+                    ),
+                    label: Text(
+                      receiptPath == null
+                          ? 'Lampirkan Foto Nota'
+                          : 'Ganti Foto Nota',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () async {
+                      final amount = _parseAmount(amountCtrl.text);
+                      if (amount <= 0) return;
+                      await store.updateTransaction(
+                        txId: tx.id,
+                        amount: amount,
+                        category: category,
+                        note: noteCtrl.text.trim(),
+                        fundingSource: source,
+                        createdAt: selectedDate,
+                        receiptPath: receiptPath,
+                        isDraft: false,
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('Simpan Perubahan'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptPreview extends StatelessWidget {
+  const _ReceiptPreview({required this.receiptPath});
+
+  final String receiptPath;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: XFile(receiptPath).readAsBytes(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 140,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) {
+          return const Text('Gagal memuat gambar nota dari penyimpanan lokal.');
+        }
+        return GestureDetector(
+          onTap: () {
+            showDialog<void>(
+              context: context,
+              builder: (ctx) => Dialog(
+                child: InteractiveViewer(
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+              ),
+            );
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              bytes,
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -81,13 +81,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: TransactionBadgeAvatar(type: tx.type),
-                        onTap: tx.isDraft
-                            ? () => showCompleteDraftSheet(
-                                  context,
-                                  widget.store,
-                                  tx,
-                                )
-                            : null,
+                        onTap: () => showTransactionDetailSheet(
+                          context,
+                          widget.store,
+                          tx,
+                        ),
                         title: Text(tx.note),
                         subtitle: Text(
                           '${tx.category} • ${formatShortDate(tx.createdAt)}'
