@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/petty_cash_store.dart';
 import '../l10n/app_strings.dart';
-import '../models/petty_cash_models.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/history_screen.dart';
 import '../screens/kasbon_screen.dart';
