@@ -2,6 +2,7 @@ import 'package:catatan_kasbon/data/petty_cash_store.dart';
 import 'package:catatan_kasbon/l10n/app_strings.dart';
 import 'package:catatan_kasbon/main.dart';
 import 'package:catatan_kasbon/models/petty_cash_models.dart';
+import 'package:catatan_kasbon/services/pdf_report_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -135,10 +136,19 @@ void main() {
     );
     expect(store.draftTransactions, isEmpty);
     expect(store.buildCsvReport(), contains('Ongkir dokumen'));
+    expect(store.buildTsvReport(), contains('Ongkir dokumen'));
     expect(
       store.buildWhatsAppSummary(),
       contains('PETTY CASH MANAGEMENT REPORT'),
     );
+
+    final pdfBytes = await PdfReportService.buildReportPdf(
+      store: store,
+      transactions: store.transactions,
+      kasbons: store.kasbons,
+      periodLabel: 'Semua',
+    );
+    expect(pdfBytes, isNotEmpty);
 
     // CRUD Kasbon: update & delete
     await store.addKasbon(

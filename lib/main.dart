@@ -5,6 +5,7 @@ import '../screens/dashboard_screen.dart';
 import '../screens/history_screen.dart';
 import '../screens/kasbon_screen.dart';
 import '../screens/landing_screen.dart';
+import '../screens/report_screen.dart';
 import '../screens/sync_screen.dart';
 import '../screens/talangan_screen.dart';
 import '../services/google_sheets_service.dart';
@@ -139,6 +140,31 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _currentIndex = 0;
 
+  void _openBackupScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: Text(widget.store.s.menuBackup)),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: SyncScreen(
+                store: widget.store,
+                googleService: widget.googleService,
+                account: widget.account,
+                onAccountChanged: widget.onAccountChanged,
+                onLogoutToLanding: () {
+                  Navigator.pop(ctx);
+                  widget.onLogoutToLanding();
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -153,12 +179,9 @@ class _HomeShellState extends State<HomeShell> {
           KasbonScreen(store: widget.store),
           TalanganScreen(store: widget.store),
           HistoryScreen(store: widget.store),
-          SyncScreen(
+          ReportScreen(
             store: widget.store,
-            googleService: widget.googleService,
-            account: widget.account,
-            onAccountChanged: widget.onAccountChanged,
-            onLogoutToLanding: widget.onLogoutToLanding,
+            onOpenBackup: () => _openBackupScreen(context),
           ),
         ];
 
@@ -177,6 +200,11 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: s.menuBackup,
+                onPressed: () => _openBackupScreen(context),
+                icon: const Icon(Icons.cloud_upload_outlined),
+              ),
               TextButton(
                 onPressed: () => widget.store.toggleLanguage(),
                 child: Text(
@@ -188,6 +216,8 @@ class _HomeShellState extends State<HomeShell> {
                 onSelected: (value) async {
                   if (value == 'categories') {
                     await showCategorySettingsSheet(context, widget.store);
+                  } else if (value == 'backup') {
+                    _openBackupScreen(context);
                   } else if (value == 'demo') {
                     await widget.store.seedDemoData();
                   } else if (value == 'clear') {
@@ -200,6 +230,10 @@ class _HomeShellState extends State<HomeShell> {
                   PopupMenuItem(
                     value: 'categories',
                     child: Text(s.menuCategories),
+                  ),
+                  PopupMenuItem(
+                    value: 'backup',
+                    child: Text(s.menuBackup),
                   ),
                   PopupMenuItem(
                     value: 'demo',
@@ -253,9 +287,9 @@ class _HomeShellState extends State<HomeShell> {
                 label: s.navHistory,
               ),
               NavigationDestination(
-                icon: const Icon(Icons.cloud_upload_outlined),
-                selectedIcon: const Icon(Icons.cloud_upload),
-                label: s.navBackup,
+                icon: const Icon(Icons.assessment_outlined),
+                selectedIcon: const Icon(Icons.assessment),
+                label: s.navReport,
               ),
             ],
           ),

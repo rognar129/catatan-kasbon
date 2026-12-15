@@ -14,6 +14,7 @@ class AppStrings {
   String get navKasbon => isEn ? 'Team Advance' : 'Kasbon Tim';
   String get navTalangan => isEn ? 'Personal' : 'Talangan';
   String get navHistory => isEn ? 'History' : 'Riwayat';
+  String get navReport => 'Report';
   String get navBackup => 'Backup';
 
   // Landing Page
@@ -111,7 +112,19 @@ class AppStrings {
   // Menu
   String get menuCategories =>
       isEn ? 'Manage Categories' : 'Atur Kategori Belanja';
+  String get menuBackup =>
+      isEn ? 'Google Drive Backup' : 'Backup Google Drive';
   String get menuLanguage => isEn ? 'Language: EN / ID' : 'Bahasa: ID / EN';
+
+  // Report
+  String get reportTitle => isEn ? 'Petty Cash Report' : 'Laporan Petty Cash';
+  String get periodAll => isEn ? 'All Time' : 'Semua';
+  String get periodMonth => isEn ? 'This Month' : 'Bulan Ini';
+  String get periodWeek => isEn ? 'This Week' : 'Minggu Ini';
+  String get periodToday => isEn ? 'Today' : 'Hari Ini';
+  String get exportWa => isEn ? 'Copy WhatsApp' : 'Salin WhatsApp';
+  String get exportExcel => isEn ? 'Copy Excel / Sheet' : 'Salin Excel / Sheet';
+  String get exportPdf => isEn ? 'Generate PDF' : 'Buat / Cetak PDF';
   String get menuDemo => isEn ? 'Load Sample Data' : 'Isi Data Contoh';
   String get menuClear => isEn ? 'Clear All Data' : 'Kosongkan Semua Data';
   String get menuLanding =>

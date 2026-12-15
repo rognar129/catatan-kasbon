@@ -394,18 +394,89 @@ class PettyCashStore extends ChangeNotifier {
     return buf.toString();
   }
 
-  String buildWhatsAppSummary() {
+  String buildTsvReport({
+    List<PettyCashTransaction>? txList,
+    List<KasbonRecord>? kasbonList,
+  }) {
+    final txs = txList ?? _transactions;
+    final kbs = kasbonList ?? _kasbons;
+    String clean(String v) => v.replaceAll('\t', ' ').replaceAll('\n', ' ');
+    final buf = StringBuffer();
+    buf.writeln('PETTY CASH MANAGEMENT REPORT');
+    buf.writeln('Kas Kantor di Tangan\t$officeCashBalance');
+    buf.writeln('Uang di Tim\t$activeKasbonTotal');
+    buf.writeln('Talangan Pribadi\t$unreimbursedPersonalTotal');
+    buf.writeln('');
+    buf.writeln(
+      'ID\tWaktu\tJenis\tSumber Dana\tDari\tKategori\tNominal\tKeterangan\tStatus',
+    );
+    for (final tx in txs) {
+      buf.writeln([
+        clean(tx.id),
+        clean(tx.createdAt.toIso8601String()),
+        clean(tx.type.name),
+        clean(tx.fundingSource == FundingSource.officeCash
+            ? 'Kas Kantor'
+            : 'Uang Pribadi'),
+        clean(tx.receivedFrom ?? ''),
+        clean(tx.category),
+        tx.amount.toString(),
+        clean(tx.note),
+        clean(tx.isDraft ? 'Draft' : 'Selesai'),
+      ].join('\t'));
+    }
+    buf.writeln('');
+    buf.writeln(
+      'Kasbon ID\tWaktu\tEmail\tNama\tKeperluan\tNominal Awal\tTotal Belanja\tSisa\tStatus',
+    );
+    for (final kb in kbs) {
+      buf.writeln([
+        clean(kb.id),
+        clean(kb.createdAt.toIso8601String()),
+        clean(kb.memberEmail),
+        clean(kb.memberName),
+        clean(kb.purpose),
+        kb.initialAmount.toString(),
+        kb.totalUsed.toString(),
+        kb.remainingWithMember.toString(),
+        clean(kb.status == KasbonStatus.active ? 'Berjalan' : 'Selesai'),
+      ].join('\t'));
+    }
+    return buf.toString();
+  }
+
+  String buildWhatsAppSummary({
+    List<PettyCashTransaction>? txList,
+    List<KasbonRecord>? kasbonList,
+    String periodLabel = '',
+  }) {
+    final txs = txList ?? _transactions;
+    final kbs = kasbonList ?? activeKasbons;
     final buf = StringBuffer();
     buf.writeln('*PETTY CASH MANAGEMENT REPORT*');
+    if (periodLabel.isNotEmpty) {
+      buf.writeln('Periode: $periodLabel');
+    }
     buf.writeln('Kas Kantor di Tangan: $officeCashBalance');
     buf.writeln('Uang di Tim (Kasbon): $activeKasbonTotal');
     buf.writeln('Talangan Pribadi: $unreimbursedPersonalTotal');
-    if (activeKasbons.isNotEmpty) {
+
+    final totalIn = txs
+        .where((t) => t.type == TransactionType.topUp)
+        .fold(0, (s, t) => s + t.amount);
+    final totalOut = txs
+        .where((t) => t.type == TransactionType.expense)
+        .fold(0, (s, t) => s + t.amount);
+    buf.writeln('');
+    buf.writeln('Total Terima Cash: $totalIn');
+    buf.writeln('Total Belanja Langsung: $totalOut');
+
+    if (kbs.isNotEmpty) {
       buf.writeln('');
-      buf.writeln('*Kasbon Berjalan:*');
-      for (final kb in activeKasbons) {
+      buf.writeln('*Kasbon Tim:*');
+      for (final kb in kbs) {
         buf.writeln(
-          '- ${kb.displayTarget}: ${kb.initialAmount} (${kb.purpose})',
+          '- ${kb.displayTarget}: ${kb.initialAmount} (Terpakai: ${kb.totalUsed}, Sisa: ${kb.remainingWithMember})',
         );
       }
     }
