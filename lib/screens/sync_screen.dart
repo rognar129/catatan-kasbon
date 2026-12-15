@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -165,17 +164,6 @@ class _SyncScreenState extends State<SyncScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (kIsWeb) ...[
-                  TextField(
-                    controller: _webClientCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Google Web Client ID (khusus browser)',
-                      hintText: 'xxxx.apps.googleusercontent.com',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 TextField(
                   controller: _sheetIdCtrl,
                   decoration: InputDecoration(

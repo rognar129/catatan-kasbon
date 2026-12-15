@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../services/google_sheets_service.dart';
@@ -22,7 +21,6 @@ class LandingScreen extends StatefulWidget {
 class _LandingScreenState extends State<LandingScreen> {
   final _webClientCtrl = TextEditingController();
   bool _isBusy = false;
-  bool _showWebClientInput = false;
   String? _error;
 
   @override
@@ -44,27 +42,21 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 
   Future<void> _loginWithGoogle() async {
-    if (kIsWeb && _webClientCtrl.text.trim().isEmpty) {
-      setState(() {
-        _showWebClientInput = true;
-        _error =
-            'Untuk login Google di browser, isi Web Client ID Google Cloud dulu atau gunakan Mode Lokal.';
-      });
-      return;
-    }
-
     setState(() {
       _isBusy = true;
       _error = null;
     });
     try {
       final cfg = await widget.googleService.loadConfig();
+      final clientId = _webClientCtrl.text.trim().isNotEmpty
+          ? _webClientCtrl.text.trim()
+          : GoogleSheetsService.defaultWebClientId;
       await widget.googleService.saveConfig(
-        webClientId: _webClientCtrl.text,
+        webClientId: clientId,
         spreadsheetId: cfg.spreadsheetId,
       );
       final account = await widget.googleService.signIn(
-        webClientId: _webClientCtrl.text,
+        webClientId: clientId,
       );
       if (!mounted) return;
       if (account != null) {
@@ -149,17 +141,6 @@ class _LandingScreenState extends State<LandingScreen> {
                         'Cadangkan data & foto nota ke Google Drive dan bagikan ke finance.',
                   ),
                   const SizedBox(height: 28),
-                  if (kIsWeb && _showWebClientInput) ...[
-                    TextField(
-                      controller: _webClientCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Google Web Client ID (khusus browser)',
-                        hintText: 'xxxx.apps.googleusercontent.com',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
                   if (_error != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
