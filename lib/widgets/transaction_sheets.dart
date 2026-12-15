@@ -1030,9 +1030,30 @@ Future<void> showTransactionDetailSheet(
               const SizedBox(height: 18),
               Row(
                 children: [
-                  if (tx.type != TransactionType.kasbonOut) ...[
+                  if (tx.type == TransactionType.kasbonOut &&
+                      tx.kasbonId != null)
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          final kb = store.getKasbonById(tx.kasbonId!);
+                          Navigator.pop(ctx);
+                          if (kb != null) {
+                            showKasbonDetailSheet(context, store, kb);
+                          }
+                        },
+                        icon: const Icon(Icons.group_outlined),
+                        label: const Text('Kelola Kasbon (Edit / Hapus)'),
+                      ),
+                    )
+                  else ...[
                     OutlinedButton.icon(
                       onPressed: () async {
+                        final ok = await _confirmDeleteDialog(
+                          ctx,
+                          'Hapus transaksi ini?',
+                          '${tx.note} (${formatRupiah(tx.amount)}) akan dihapus dan saldo disesuaikan.',
+                        );
+                        if (!ok) return;
                         await store.deleteTransaction(tx.id);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
@@ -1040,19 +1061,19 @@ Future<void> showTransactionDetailSheet(
                       label: const Text('Hapus'),
                     ),
                     const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        showEditTransactionSheet(context, store, tx);
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text(
-                        tx.isDraft ? 'Lengkapi Draft' : 'Edit Transaksi',
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          showEditTransactionSheet(context, store, tx);
+                        },
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(
+                          tx.isDraft ? 'Lengkapi Draft' : 'Edit Transaksi',
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -1284,4 +1305,260 @@ class _ReceiptPreview extends StatelessWidget {
       },
     );
   }
+}
+
+Future<bool> _confirmDeleteDialog(
+  BuildContext context,
+  String title,
+  String message,
+) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
+Future<bool> confirmDeleteKasbon(
+  BuildContext context,
+  PettyCashStore store,
+  KasbonRecord kasbon,
+) async {
+  final ok = await _confirmDeleteDialog(
+    context,
+    'Hapus Kasbon ${kasbon.memberName}?',
+    'Catatan kasbon (${formatRupiah(kasbon.initialAmount)}) dan mutasi kas terkait akan dihapus, sehingga saldo Kas Kantor kembali disesuaikan.',
+  );
+  if (ok) {
+    await store.deleteKasbon(kasbon.id);
+  }
+  return ok;
+}
+
+Future<void> showKasbonDetailSheet(
+  BuildContext context,
+  PettyCashStore store,
+  KasbonRecord kasbon,
+) async {
+  final isActive = kasbon.status == KasbonStatus.active;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const TransactionBadgeAvatar(type: TransactionType.kasbonOut),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kasbon: ${kasbon.memberName}',
+                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                        Text(
+                          formatShortDate(kasbon.createdAt),
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Chip(label: Text(isActive ? 'Berjalan' : 'Selesai')),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                formatRupiah(kasbon.initialAmount),
+                style: Theme.of(ctx).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const Divider(height: 24),
+              _DetailRow(label: 'Keperluan', value: kasbon.purpose),
+              if (!isActive) ...[
+                _DetailRow(
+                  label: 'Belanja (Nota)',
+                  value: formatRupiah(kasbon.spentAmount),
+                ),
+                if (kasbon.returnedAmount > 0)
+                  _DetailRow(
+                    label: 'Sisa Uang',
+                    value:
+                        '${formatRupiah(kasbon.returnedAmount)} (${kasbon.isChangeReturned ? 'Sudah kembali' : 'Belum kembali'})',
+                  ),
+                if (kasbon.settlementNote != null &&
+                    kasbon.settlementNote!.isNotEmpty)
+                  _DetailRow(label: 'Catatan LPJ', value: kasbon.settlementNote!),
+              ],
+              if (kasbon.receiptPath != null &&
+                  kasbon.receiptPath!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _ReceiptPreview(receiptPath: kasbon.receiptPath!),
+              ],
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final deleted = await confirmDeleteKasbon(
+                        ctx,
+                        store,
+                        kasbon,
+                      );
+                      if (deleted && ctx.mounted) Navigator.pop(ctx);
+                    },
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Hapus'),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showEditKasbonSheet(context, store, kasbon);
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Kasbon'),
+                    ),
+                  ),
+                ],
+              ),
+              if (isActive) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    showSettleKasbonSheet(context, store, kasbon);
+                  },
+                  icon: const Icon(Icons.assignment_turned_in_outlined),
+                  label: const Text('Input Laporan / Pengembalian'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> showEditKasbonSheet(
+  BuildContext context,
+  PettyCashStore store,
+  KasbonRecord kasbon,
+) async {
+  final memberCtrl = TextEditingController(text: kasbon.memberName);
+  final amountCtrl = TextEditingController(text: kasbon.initialAmount.toString());
+  final purposeCtrl = TextEditingController(text: kasbon.purpose);
+  var selectedDate = kasbon.createdAt;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Edit Kasbon',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: memberCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Anggota Tim',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Nominal Diberikan (Rp)',
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: purposeCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Keperluan Belanja',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _dateTimePickerTile(
+                  ctx,
+                  selectedDate,
+                  (d) => setState(() => selectedDate = d),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () async {
+                    final amount = _parseAmount(amountCtrl.text);
+                    final member = memberCtrl.text.trim();
+                    final purpose = purposeCtrl.text.trim();
+                    if (amount <= 0 || member.isEmpty) return;
+                    await store.updateKasbon(
+                      kasbonId: kasbon.id,
+                      memberName: member,
+                      initialAmount: amount,
+                      purpose:
+                          purpose.isEmpty ? 'Belanja operasional' : purpose,
+                      createdAt: selectedDate,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Simpan Perubahan'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
 }

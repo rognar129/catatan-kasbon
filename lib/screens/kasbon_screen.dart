@@ -64,33 +64,52 @@ class _KasbonCard extends StatelessWidget {
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    item.memberName,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => showKasbonDetailSheet(context, store, item),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.memberName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
-                Chip(
-                  label: Text(
-                    isActive
-                        ? 'Berjalan'
-                        : hasPendingReturn
-                            ? 'Tunggu Kembalian'
-                            : 'Selesai',
+                  Chip(
+                    label: Text(
+                      isActive
+                          ? 'Berjalan'
+                          : hasPendingReturn
+                              ? 'Tunggu Kembalian'
+                              : 'Selesai',
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) async {
+                      if (value == 'detail') {
+                        await showKasbonDetailSheet(context, store, item);
+                      } else if (value == 'edit') {
+                        await showEditKasbonSheet(context, store, item);
+                      } else if (value == 'delete') {
+                        await confirmDeleteKasbon(context, store, item);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'detail', child: Text('Detail')),
+                      PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                    ],
+                  ),
+                ],
+              ),
             const SizedBox(height: 4),
             Text(item.purpose),
             const SizedBox(height: 4),
@@ -164,7 +183,8 @@ class _KasbonCard extends StatelessWidget {
                 ),
               ),
             ],
-          ],
+            ],
+          ),
         ),
       ),
     );

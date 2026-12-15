@@ -87,5 +87,24 @@ void main() {
     expect(store.draftTransactions, isEmpty);
     expect(store.buildCsvReport(), contains('Ongkir dokumen'));
     expect(store.buildWhatsAppSummary(), contains('LAPORAN PETTY CASH KANTOR'));
+
+    // CRUD Kasbon: update & delete
+    await store.addKasbon(
+      memberName: 'Andi',
+      amount: 100000,
+      purpose: 'Beli bensin',
+    );
+    expect(store.officeCashBalance, 600000);
+    final andiId = store.activeKasbons.first.id;
+    await store.updateKasbon(
+      kasbonId: andiId,
+      memberName: 'Andi',
+      initialAmount: 150000,
+      purpose: 'Beli bensin & tol',
+    );
+    expect(store.officeCashBalance, 550000);
+    await store.deleteKasbon(andiId);
+    expect(store.officeCashBalance, 700000);
+    expect(store.activeKasbons, isEmpty);
   });
 }

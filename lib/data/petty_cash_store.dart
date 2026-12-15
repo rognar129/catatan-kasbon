@@ -375,6 +375,61 @@ class PettyCashStore extends ChangeNotifier {
     await _persist();
   }
 
+  KasbonRecord? getKasbonById(String kasbonId) {
+    final idx = _kasbons.indexWhere((k) => k.id == kasbonId);
+    return idx == -1 ? null : _kasbons[idx];
+  }
+
+  Future<void> updateKasbon({
+    required String kasbonId,
+    required String memberName,
+    required int initialAmount,
+    required String purpose,
+    DateTime? createdAt,
+  }) async {
+    final idx = _kasbons.indexWhere((k) => k.id == kasbonId);
+    if (idx == -1) return;
+
+    final existing = _kasbons[idx];
+    final newCreatedAt = createdAt ?? existing.createdAt;
+    var returnedAmount = existing.returnedAmount;
+    if (existing.status == KasbonStatus.settled) {
+      final diff = initialAmount - existing.spentAmount;
+      returnedAmount = diff > 0 ? diff : 0;
+    }
+
+    _kasbons[idx] = existing.copyWith(
+      memberName: memberName,
+      initialAmount: initialAmount,
+      purpose: purpose,
+      createdAt: newCreatedAt,
+      returnedAmount: returnedAmount,
+    );
+
+    final txIdx = _transactions.indexWhere(
+      (t) => t.kasbonId == kasbonId && t.type == TransactionType.kasbonOut,
+    );
+    if (txIdx != -1) {
+      _transactions[txIdx] = _transactions[txIdx].copyWith(
+        amount: initialAmount,
+        note: 'Kasbon ke $memberName ($purpose)',
+        createdAt: newCreatedAt,
+      );
+    }
+
+    _sortAll();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> deleteKasbon(String kasbonId) async {
+    _kasbons.removeWhere((k) => k.id == kasbonId);
+    _transactions.removeWhere((t) => t.kasbonId == kasbonId);
+    _sortAll();
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> settleKasbon({
     required String kasbonId,
     required int spentAmount,

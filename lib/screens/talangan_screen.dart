@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../data/petty_cash_store.dart';
 import '../utils/formatters.dart';
+import '../widgets/transaction_badge.dart';
+import '../widgets/transaction_sheets.dart';
 
 class TalanganScreen extends StatelessWidget {
   const TalanganScreen({super.key, required this.store});
@@ -101,7 +103,8 @@ class TalanganScreen extends StatelessWidget {
               elevation: 0,
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
+                onTap: () => showTransactionDetailSheet(context, store, tx),
+                leading: TransactionBadgeAvatar(type: tx.type),
                 title: Text(tx.note),
                 subtitle: Text(
                   '${tx.category} • ${formatShortDate(tx.createdAt)}',
