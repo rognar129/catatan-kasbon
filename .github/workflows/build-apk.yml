@@ -89,7 +89,14 @@ jobs:
           cache: true
 
       - name: Generate android folder if missing
-        run: flutter create . --platforms=android --project-name catatan_kasbon
+        run: flutter create . --platforms=android --org com.rognar --project-name catatan_kasbon
+
+      - name: Install fixed signing keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
 
       - name: Install dependencies
         run: flutter pub get
