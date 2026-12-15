@@ -777,15 +777,28 @@ Future<KasbonUsageItem?> _showAddUsageItemDialog(
   );
 }
 
+Future<void> showAddKasbonUsageDialog(
+  BuildContext context,
+  PettyCashStore store,
+  KasbonRecord kasbon,
+) async {
+  final item = await _showAddUsageItemDialog(context, store);
+  if (item != null) {
+    await store.addKasbonUsage(kasbonId: kasbon.id, item: item);
+  }
+}
+
 Future<void> showSettleKasbonSheet(
   BuildContext context,
   PettyCashStore store,
   KasbonRecord kasbon,
 ) async {
   final s = store.s;
-  final spentCtrl = TextEditingController(text: kasbon.initialAmount.toString());
+  final usages = List<KasbonUsageItem>.from(kasbon.usages);
+  final initialSpent =
+      usages.isNotEmpty ? kasbon.totalUsed : kasbon.initialAmount;
+  final spentCtrl = TextEditingController(text: initialSpent.toString());
   final noteCtrl = TextEditingController();
-  final usages = <KasbonUsageItem>[];
   var isChangeReturned = true;
   var shortfallSource = FundingSource.officeCash;
   String? receiptPath;
@@ -1448,130 +1461,188 @@ Future<void> showKasbonDetailSheet(
   PettyCashStore store,
   KasbonRecord kasbon,
 ) async {
-  final s = store.s;
-  final isActive = kasbon.status == KasbonStatus.active;
-
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) {
-      return Padding(
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+      return ListenableBuilder(
+        listenable: store,
+        builder: (ctx, _) {
+          final s = store.s;
+          final current = store.getKasbonById(kasbon.id) ?? kasbon;
+          final isActive = current.status == KasbonStatus.active;
+
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const TransactionBadgeAvatar(type: TransactionType.kasbonOut),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          kasbon.displayTarget,
-                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                  Row(
+                    children: [
+                      const TransactionBadgeAvatar(
+                        type: TransactionType.kasbonOut,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              current.displayTarget,
+                              style: Theme.of(ctx)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              formatShortDate(current.createdAt),
+                              style: Theme.of(ctx).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        Text(
-                          formatShortDate(kasbon.createdAt),
-                          style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                      Chip(
+                        label: Text(
+                          isActive ? s.statusActive : s.statusSettled,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    formatRupiah(current.initialAmount),
+                    style: Theme.of(ctx).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const Divider(height: 24),
+                  _DetailRow(
+                    label: s.teamEmailLabel,
+                    value: current.memberEmail,
+                  ),
+                  _DetailRow(label: s.noteLabel, value: current.purpose),
+                  _DetailRow(
+                    label: s.isEn ? 'Total Spent' : 'Sudah Dibelanjakan',
+                    value: formatRupiah(current.totalUsed),
+                  ),
+                  if (isActive)
+                    _DetailRow(
+                      label: s.isEn ? 'Remaining with Team' : 'Sisa di Tim',
+                      value: formatRupiah(current.remainingWithMember),
+                    ),
+                  if (current.receiptPath != null &&
+                      current.receiptPath!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _ReceiptPreview(receiptPath: current.receiptPath!),
+                  ],
+                  if (current.usages.isNotEmpty) ...[
+                    const Divider(height: 24),
+                    Text(
+                      s.usageBreakdownTitle,
+                      style: Theme.of(ctx).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    ...current.usages.map(
+                      (u) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${u.category} • ${u.note}'),
+                        subtitle: Text(formatShortDate(u.usedAt)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              formatRupiah(u.amount),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            if (isActive)
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, size: 18),
+                                onPressed: () => store.removeKasbonUsage(
+                                  kasbonId: current.id,
+                                  usageId: u.id,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (current.settlementReceiptPath != null &&
+                      current.settlementReceiptPath!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _ReceiptPreview(receiptPath: current.settlementReceiptPath!),
+                  ],
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final deleted = await confirmDeleteKasbon(
+                            ctx,
+                            store,
+                            current,
+                          );
+                          if (deleted && ctx.mounted) Navigator.pop(ctx);
+                        },
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(s.delete),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            showEditKasbonSheet(context, store, current);
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                          label: Text(s.edit),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (isActive) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () => showAddKasbonUsageDialog(
+                              ctx,
+                              store,
+                              current,
+                            ),
+                            icon: const Icon(Icons.add_shopping_cart),
+                            label: Text('+ ${s.expense}'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              showSettleKasbonSheet(context, store, current);
+                            },
+                            icon: const Icon(
+                              Icons.assignment_turned_in_outlined,
+                            ),
+                            label: Text(
+                              s.isEn ? 'Return / Close' : 'Kembalian / Tutup',
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  Chip(label: Text(isActive ? s.statusActive : s.statusSettled)),
+                  ],
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                formatRupiah(kasbon.initialAmount),
-                style: Theme.of(ctx).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const Divider(height: 24),
-              _DetailRow(label: s.teamEmailLabel, value: kasbon.memberEmail),
-              _DetailRow(label: s.noteLabel, value: kasbon.purpose),
-              if (kasbon.receiptPath != null &&
-                  kasbon.receiptPath!.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _ReceiptPreview(receiptPath: kasbon.receiptPath!),
-              ],
-              if (!isActive) ...[
-                const Divider(height: 24),
-                _DetailRow(
-                  label: s.isEn ? 'Total Spent' : 'Total Belanja',
-                  value: formatRupiah(kasbon.spentAmount),
-                ),
-                if (kasbon.usages.isNotEmpty) ...[
-                  Text(
-                    s.usageBreakdownTitle,
-                    style: Theme.of(ctx).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  ...kasbon.usages.map(
-                    (u) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${u.category} • ${u.note}'),
-                      subtitle: Text(formatShortDate(u.usedAt)),
-                      trailing: Text(formatRupiah(u.amount)),
-                    ),
-                  ),
-                ],
-                if (kasbon.settlementReceiptPath != null &&
-                    kasbon.settlementReceiptPath!.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  _ReceiptPreview(receiptPath: kasbon.settlementReceiptPath!),
-                ],
-              ],
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final deleted = await confirmDeleteKasbon(
-                        ctx,
-                        store,
-                        kasbon,
-                      );
-                      if (deleted && ctx.mounted) Navigator.pop(ctx);
-                    },
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(s.delete),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        showEditKasbonSheet(context, store, kasbon);
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text(s.edit),
-                    ),
-                  ),
-                ],
-              ),
-              if (isActive) ...[
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    showSettleKasbonSheet(context, store, kasbon);
-                  },
-                  icon: const Icon(Icons.assignment_turned_in_outlined),
-                  label: Text(s.reportUsage),
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       );
     },
   );

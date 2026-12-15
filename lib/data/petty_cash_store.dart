@@ -72,7 +72,7 @@ class PettyCashStore extends ChangeNotifier {
   }
 
   int get activeKasbonTotal =>
-      activeKasbons.fold(0, (sum, item) => sum + item.initialAmount);
+      activeKasbons.fold(0, (sum, item) => sum + item.remainingWithMember);
 
   int get pendingKasbonChangeTotal =>
       pendingReturnKasbons.fold(0, (sum, item) => sum + item.pendingChange);
@@ -517,6 +517,43 @@ class PettyCashStore extends ChangeNotifier {
     _kasbons.removeWhere((k) => k.id == kasbonId);
     _transactions.removeWhere((t) => t.kasbonId == kasbonId);
     _sortAll();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> addKasbonUsage({
+    required String kasbonId,
+    required KasbonUsageItem item,
+  }) async {
+    final idx = _kasbons.indexWhere((k) => k.id == kasbonId);
+    if (idx == -1) return;
+    final existing = _kasbons[idx];
+    final updatedUsages = [...existing.usages, item];
+    final totalSpent = updatedUsages.fold(0, (sum, u) => sum + u.amount);
+
+    _kasbons[idx] = existing.copyWith(
+      usages: updatedUsages,
+      spentAmount: totalSpent,
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeKasbonUsage({
+    required String kasbonId,
+    required String usageId,
+  }) async {
+    final idx = _kasbons.indexWhere((k) => k.id == kasbonId);
+    if (idx == -1) return;
+    final existing = _kasbons[idx];
+    final updatedUsages =
+        existing.usages.where((u) => u.id != usageId).toList();
+    final totalSpent = updatedUsages.fold(0, (sum, u) => sum + u.amount);
+
+    _kasbons[idx] = existing.copyWith(
+      usages: updatedUsages,
+      spentAmount: totalSpent,
+    );
     notifyListeners();
     await _persist();
   }

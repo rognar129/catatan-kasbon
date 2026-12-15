@@ -196,6 +196,14 @@ class KasbonRecord {
           ? '$memberName ($memberEmail)'
           : memberEmail;
 
+  int get totalUsed =>
+      usages.isNotEmpty ? usages.fold(0, (sum, u) => sum + u.amount) : spentAmount;
+
+  int get remainingWithMember {
+    final rem = initialAmount - totalUsed;
+    return rem > 0 ? rem : 0;
+  }
+
   int get pendingChange =>
       status == KasbonStatus.settled && returnedAmount > 0 && !isChangeReturned
           ? returnedAmount

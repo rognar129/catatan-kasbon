@@ -132,7 +132,56 @@ class _KasbonCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (!isActive) ...[
+              if (isActive) ...[
+                if (item.totalUsed > 0) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(s.isEn ? 'Spent so far' : 'Sudah dibelanjakan'),
+                      Text(formatRupiah(item.totalUsed)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(s.isEn ? 'Remaining' : 'Sisa di tim'),
+                      Text(
+                        formatRupiah(item.remainingWithMember),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () =>
+                            showAddKasbonUsageDialog(context, store, item),
+                        icon: const Icon(Icons.add_shopping_cart, size: 18),
+                        label: Text('+ ${s.expense}'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            showSettleKasbonSheet(context, store, item),
+                        icon: const Icon(
+                          Icons.assignment_turned_in_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          s.isEn ? 'Return / Close' : 'Tutup / Sisa',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
                 const SizedBox(height: 4),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -164,16 +213,6 @@ class _KasbonCard extends StatelessWidget {
                   ),
                 ],
               ],
-              if (isActive) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => showSettleKasbonSheet(context, store, item),
-                    icon: const Icon(Icons.assignment_turned_in_outlined),
-                    label: Text(s.reportUsage),
-                  ),
-                ),
               ] else if (hasPendingReturn) ...[
                 const SizedBox(height: 12),
                 SizedBox(

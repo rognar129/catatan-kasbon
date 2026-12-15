@@ -74,7 +74,7 @@ void main() {
     expect(store.officeCashBalance, 900000);
     expect(store.unreimbursedPersonalTotal, 50000);
 
-    // Email-based Kasbon + usage breakdown settlement
+    // Email-based Kasbon + multiple progressive usages (no auto-return)
     await store.addKasbon(
       memberEmail: 'budi@kantor.com',
       memberName: 'Budi',
@@ -85,23 +85,40 @@ void main() {
     expect(store.activeKasbonTotal, 200000);
 
     final kasbonId = store.activeKasbons.first.id;
+    await store.addKasbonUsage(
+      kasbonId: kasbonId,
+      item: KasbonUsageItem(
+        id: 'u1',
+        amount: 100000,
+        category: 'Perlengkapan',
+        note: 'Kabel LAN',
+        usedAt: DateTime.now(),
+      ),
+    );
+    await store.addKasbonUsage(
+      kasbonId: kasbonId,
+      item: KasbonUsageItem(
+        id: 'u2',
+        amount: 50000,
+        category: 'ATK',
+        note: 'Lakban',
+        usedAt: DateTime.now(),
+      ),
+    );
+    // Still active, funds not auto-returned to officeCashBalance yet!
+    expect(store.activeKasbons.length, 1);
+    expect(store.officeCashBalance, 700000);
+    expect(store.activeKasbonTotal, 50000);
+
     await store.settleKasbon(
       kasbonId: kasbonId,
       spentAmount: 150000,
       isChangeReturned: true,
-      usages: [
-        KasbonUsageItem(
-          id: 'u1',
-          amount: 150000,
-          category: 'Perlengkapan',
-          note: 'Kabel LAN',
-          usedAt: DateTime.now(),
-        ),
-      ],
+      usages: store.getKasbonById(kasbonId)!.usages,
     );
     expect(store.activeKasbonTotal, 0);
     expect(store.officeCashBalance, 750000);
-    expect(store.getKasbonById(kasbonId)?.usages.length, 1);
+    expect(store.getKasbonById(kasbonId)?.usages.length, 2);
 
     // Cash opname + draft completion + CSV/WhatsApp report
     await store.applyCashOpnameAdjustment(physicalAmount: 700000, asDraft: true);
