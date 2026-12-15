@@ -37,6 +37,9 @@ class GoogleSyncConfig {
 }
 
 class GoogleSheetsService {
+  static const defaultWebClientId =
+      '668511139244-1mh9btqbi44l1qgnk8mju97735uimfoo.apps.googleusercontent.com';
+
   static const _webClientIdKey = 'google_web_client_id';
   static const _spreadsheetIdKey = 'google_spreadsheet_id';
   static const _driveFolderIdKey = 'google_drive_folder_id';
@@ -53,8 +56,10 @@ class GoogleSheetsService {
   Future<GoogleSyncConfig> loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
     final lastRaw = prefs.getString(_lastSyncKey);
+    final savedClientId = prefs.getString(_webClientIdKey) ?? '';
     return GoogleSyncConfig(
-      webClientId: prefs.getString(_webClientIdKey) ?? '',
+      webClientId:
+          savedClientId.isNotEmpty ? savedClientId : defaultWebClientId,
       spreadsheetId: prefs.getString(_spreadsheetIdKey) ?? '',
       driveFolderId: prefs.getString(_driveFolderIdKey) ?? '',
       lastSyncedAt: lastRaw != null ? DateTime.tryParse(lastRaw) : null,
