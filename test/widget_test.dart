@@ -1,4 +1,5 @@
 import 'package:catatan_kasbon/data/petty_cash_store.dart';
+import 'package:catatan_kasbon/l10n/app_strings.dart';
 import 'package:catatan_kasbon/main.dart';
 import 'package:catatan_kasbon/models/petty_cash_models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
+    expect(find.text('Petty Cash Management'), findsOneWidget);
     final localBtn = find.text('Lanjut Mode Lokal (Simpan di HP)');
     expect(find.text('Masuk dengan Google'), findsOneWidget);
     expect(localBtn, findsOneWidget);
@@ -25,27 +27,44 @@ void main() {
     await tester.tap(localBtn);
     await tester.pumpAndSettle();
 
-    expect(find.text('Petty Cash Kantor'), findsOneWidget);
+    expect(find.text('Petty Cash Management'), findsOneWidget);
     expect(find.text('Kas Kantor di Tanganmu'), findsOneWidget);
     expect(find.text('Uang di Tim'), findsOneWidget);
     expect(find.text('Talangan Pribadi'), findsOneWidget);
   });
 
-  test('PettyCashStore tracks office cash, kasbon, and personal advance', () async {
+  test('PettyCashStore tracks categories, language, and email-based kasbon',
+      () async {
     final store = PettyCashStore();
     await store.load();
 
-    await store.addTopUp(amount: 1000000, note: 'Drop kas');
-    expect(store.officeCashBalance, 1000000);
+    // Language switch
+    expect(store.language, AppLanguage.id);
+    await store.setLanguage(AppLanguage.en);
+    expect(store.s.receiveCash, 'Receive');
 
+    // Category CRUD
+    await store.addCategory('Parkir');
+    expect(store.categories, contains('Parkir'));
+    await store.removeCategory('Parkir');
+    expect(store.categories, isNot(contains('Parkir')));
+
+    // Top-up with receivedFrom
+    await store.addTopUp(
+      amount: 1000000,
+      receivedFrom: 'Finance',
+      note: 'Drop kas',
+    );
+    expect(store.officeCashBalance, 1000000);
+    expect(store.transactions.first.receivedFrom, 'Finance');
+
+    // Direct expense & personal advance
     await store.addDirectExpense(
       amount: 100000,
       fundingSource: FundingSource.officeCash,
       category: 'ATK',
       note: 'Kertas',
     );
-    expect(store.officeCashBalance, 900000);
-
     await store.addDirectExpense(
       amount: 50000,
       fundingSource: FundingSource.personalCash,
@@ -55,7 +74,9 @@ void main() {
     expect(store.officeCashBalance, 900000);
     expect(store.unreimbursedPersonalTotal, 50000);
 
+    // Email-based Kasbon + usage breakdown settlement
     await store.addKasbon(
+      memberEmail: 'budi@kantor.com',
       memberName: 'Budi',
       amount: 200000,
       purpose: 'Beli kabel',
@@ -68,10 +89,21 @@ void main() {
       kasbonId: kasbonId,
       spentAmount: 150000,
       isChangeReturned: true,
+      usages: [
+        KasbonUsageItem(
+          id: 'u1',
+          amount: 150000,
+          category: 'Perlengkapan',
+          note: 'Kabel LAN',
+          usedAt: DateTime.now(),
+        ),
+      ],
     );
     expect(store.activeKasbonTotal, 0);
     expect(store.officeCashBalance, 750000);
+    expect(store.getKasbonById(kasbonId)?.usages.length, 1);
 
+    // Cash opname + draft completion + CSV/WhatsApp report
     await store.applyCashOpnameAdjustment(physicalAmount: 700000, asDraft: true);
     expect(store.officeCashBalance, 700000);
     expect(store.draftTransactions.length, 1);
@@ -86,11 +118,14 @@ void main() {
     );
     expect(store.draftTransactions, isEmpty);
     expect(store.buildCsvReport(), contains('Ongkir dokumen'));
-    expect(store.buildWhatsAppSummary(), contains('LAPORAN PETTY CASH KANTOR'));
+    expect(
+      store.buildWhatsAppSummary(),
+      contains('PETTY CASH MANAGEMENT REPORT'),
+    );
 
     // CRUD Kasbon: update & delete
     await store.addKasbon(
-      memberName: 'Andi',
+      memberEmail: 'andi@kantor.com',
       amount: 100000,
       purpose: 'Beli bensin',
     );
@@ -98,7 +133,7 @@ void main() {
     final andiId = store.activeKasbons.first.id;
     await store.updateKasbon(
       kasbonId: andiId,
-      memberName: 'Andi',
+      memberEmail: 'andi@kantor.com',
       initialAmount: 150000,
       purpose: 'Beli bensin & tol',
     );

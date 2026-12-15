@@ -215,6 +215,7 @@ class GoogleSheetsService {
         'Tanggal',
         'Jenis',
         'Sumber Dana',
+        'Dari',
         'Kategori',
         'Nominal',
         'Keterangan',
@@ -228,6 +229,7 @@ class GoogleSheetsService {
             tx.fundingSource == FundingSource.officeCash
                 ? 'Kas Kantor'
                 : 'Uang Pribadi',
+            tx.receivedFrom ?? '',
             tx.category,
             tx.amount,
             tx.note,
@@ -240,7 +242,8 @@ class GoogleSheetsService {
       [
         'ID Kasbon',
         'Tanggal Beri',
-        'Anggota Tim',
+        'Email Anggota',
+        'Nama',
         'Keperluan',
         'Nominal Awal',
         'Status',
@@ -251,6 +254,7 @@ class GoogleSheetsService {
       ...store.kasbons.map((kb) => [
             kb.id,
             formatShortDate(kb.createdAt),
+            kb.memberEmail,
             kb.memberName,
             kb.purpose,
             kb.initialAmount,

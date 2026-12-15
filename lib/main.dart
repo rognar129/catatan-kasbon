@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import '../data/petty_cash_store.dart';
+import '../l10n/app_strings.dart';
+import '../models/petty_cash_models.dart';
+import '../screens/dashboard_screen.dart';
+import '../screens/history_screen.dart';
+import '../screens/kasbon_screen.dart';
+import '../screens/landing_screen.dart';
+import '../screens/sync_screen.dart';
+import '../screens/talangan_screen.dart';
+import '../services/google_sheets_service.dart';
+import '../widgets/transaction_sheets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'data/petty_cash_store.dart';
-import 'screens/dashboard_screen.dart';
-import 'screens/history_screen.dart';
-import 'screens/kasbon_screen.dart';
-import 'screens/landing_screen.dart';
-import 'screens/sync_screen.dart';
-import 'screens/talangan_screen.dart';
-import 'services/google_sheets_service.dart';
-import 'widgets/transaction_sheets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +23,7 @@ class CatatanKasbonApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Catatan Kasbon & Petty Cash',
+      title: 'Petty Cash Management',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -82,6 +84,7 @@ class _AppRootState extends State<AppRoot> {
 
     if (!_enteredApp) {
       return LandingScreen(
+        store: _store,
         googleService: _googleService,
         onSignedInGoogle: (acc) {
           setState(() {
@@ -142,6 +145,7 @@ class _HomeShellState extends State<HomeShell> {
     return ListenableBuilder(
       listenable: widget.store,
       builder: (context, _) {
+        final s = widget.store.s;
         final pages = [
           DashboardScreen(
             store: widget.store,
@@ -164,19 +168,28 @@ class _HomeShellState extends State<HomeShell> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Petty Cash Kantor'),
+                Text(s.appTitle),
                 Text(
                   widget.account != null
                       ? widget.account!.email
-                      : 'Mode Lokal HP',
+                      : (s.isEn ? 'Local Phone Mode' : 'Mode Lokal HP'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
             actions: [
+              TextButton(
+                onPressed: () => widget.store.toggleLanguage(),
+                child: Text(
+                  widget.store.language == AppLanguage.id ? 'ID' : 'EN',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
               PopupMenuButton<String>(
                 onSelected: (value) async {
-                  if (value == 'demo') {
+                  if (value == 'categories') {
+                    await showCategorySettingsSheet(context, widget.store);
+                  } else if (value == 'demo') {
                     await widget.store.seedDemoData();
                   } else if (value == 'clear') {
                     await widget.store.clearAll();
@@ -184,18 +197,22 @@ class _HomeShellState extends State<HomeShell> {
                     widget.onLogoutToLanding();
                   }
                 },
-                itemBuilder: (context) => const [
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'categories',
+                    child: Text(s.menuCategories),
+                  ),
                   PopupMenuItem(
                     value: 'demo',
-                    child: Text('Isi Data Contoh'),
+                    child: Text(s.menuDemo),
                   ),
                   PopupMenuItem(
                     value: 'clear',
-                    child: Text('Kosongkan Semua Data'),
+                    child: Text(s.menuClear),
                   ),
                   PopupMenuItem(
                     value: 'landing',
-                    child: Text('Kembali ke Landing Page'),
+                    child: Text(s.menuLanding),
                   ),
                 ],
               ),
@@ -203,43 +220,43 @@ class _HomeShellState extends State<HomeShell> {
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
+              constraints: const BoxConstraints(maxWidth: 720),
               child: pages[_currentIndex],
             ),
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => showQuickDraftSheet(context, widget.store),
             icon: const Icon(Icons.flash_on),
-            label: const Text('Catat Kilat'),
+            label: Text(s.quickDraft),
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _currentIndex,
             onDestinationSelected: (idx) =>
                 setState(() => _currentIndex = idx),
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: 'Beranda',
+                icon: const Icon(Icons.dashboard_outlined),
+                selectedIcon: const Icon(Icons.dashboard),
+                label: s.navHome,
               ),
               NavigationDestination(
-                icon: Icon(Icons.groups_outlined),
-                selectedIcon: Icon(Icons.groups),
-                label: 'Kasbon Tim',
+                icon: const Icon(Icons.groups_outlined),
+                selectedIcon: const Icon(Icons.groups),
+                label: s.navKasbon,
               ),
               NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Talangan',
+                icon: const Icon(Icons.person_outline),
+                selectedIcon: const Icon(Icons.person),
+                label: s.navTalangan,
               ),
               NavigationDestination(
-                icon: Icon(Icons.history),
-                label: 'Riwayat',
+                icon: const Icon(Icons.history),
+                label: s.navHistory,
               ),
               NavigationDestination(
-                icon: Icon(Icons.cloud_upload_outlined),
-                selectedIcon: Icon(Icons.cloud_upload),
-                label: 'Backup',
+                icon: const Icon(Icons.cloud_upload_outlined),
+                selectedIcon: const Icon(Icons.cloud_upload),
+                label: s.navBackup,
               ),
             ],
           ),

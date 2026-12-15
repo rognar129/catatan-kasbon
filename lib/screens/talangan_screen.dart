@@ -44,6 +44,7 @@ class TalanganScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = store.s;
     final items = store.unreimbursedPersonalExpenses;
     final total = store.unreimbursedPersonalTotal;
 
@@ -60,7 +61,7 @@ class TalanganScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Total Talangan Uang Pribadi (Belum Diganti)'),
+                Text(s.personalAdvanceTitle),
                 const SizedBox(height: 8),
                 Text(
                   formatRupiah(total),
@@ -73,7 +74,9 @@ class TalanganScreen extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => _confirmReimburse(context),
                     icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('Tandai Sudah Diganti'),
+                    label: Text(
+                      s.isEn ? 'Mark as Reimbursed' : 'Tandai Sudah Diganti',
+                    ),
                   ),
                 ],
               ],
@@ -82,17 +85,19 @@ class TalanganScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Rincian Pengeluaran Pakai Uang Pribadi',
+          s.isEn
+              ? 'Personal Advance Details'
+              : 'Rincian Pengeluaran Pakai Uang Pribadi',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
         if (items.isEmpty)
-          const Card(
+          Card(
             elevation: 0,
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Text(
-                'Tidak ada talangan pribadi yang menggantung. Semua aman!',
+                s.allClear,
                 textAlign: TextAlign.center,
               ),
             ),

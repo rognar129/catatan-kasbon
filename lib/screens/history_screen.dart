@@ -19,6 +19,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.store.s;
     final all = widget.store.transactions;
     final filtered = all.where((tx) {
       switch (_filter) {
@@ -41,7 +42,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Row(
             children: [
               FilterChip(
-                label: const Text('Semua'),
+                label: Text(s.isEn ? 'All' : 'Semua'),
                 selected: _filter == 'all',
                 onSelected: (_) => setState(() => _filter = 'all'),
               ),
@@ -53,13 +54,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               const SizedBox(width: 8),
               FilterChip(
-                label: const Text('Kas Kantor'),
+                label: Text(s.officeCashSource),
                 selected: _filter == 'office',
                 onSelected: (_) => setState(() => _filter = 'office'),
               ),
               const SizedBox(width: 8),
               FilterChip(
-                label: const Text('Uang Pribadi'),
+                label: Text(s.personalCashSource),
                 selected: _filter == 'personal',
                 onSelected: (_) => setState(() => _filter = 'personal'),
               ),
@@ -68,7 +69,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text('Belum ada transaksi pada filter ini.'))
+              ? Center(child: Text(s.noTransactions))
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                   itemCount: filtered.length,
@@ -86,30 +87,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           widget.store,
                           tx,
                         ),
-                        title: Text(tx.note),
+                        title: Text(
+                          tx.note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(
                           '${tx.category} • ${formatShortDate(tx.createdAt)}'
-                          '${tx.isDraft ? ' • DRAFT (Ketuk untuk lengkapi)' : ''}',
+                          '${tx.isDraft ? ' • DRAFT' : ''}',
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${isIncoming ? '+' : '-'}${formatRupiah(tx.amount)}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color:
-                                    isIncoming ? Colors.green.shade700 : null,
-                              ),
-                            ),
-                            if (tx.type != TransactionType.kasbonOut)
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 20),
-                                tooltip: 'Hapus',
-                                onPressed: () =>
-                                    widget.store.deleteTransaction(tx.id),
-                              ),
-                          ],
+                        trailing: Text(
+                          '${isIncoming ? '+' : '-'}${formatRupiah(tx.amount)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isIncoming ? Colors.green.shade700 : null,
+                          ),
                         ),
                       ),
                     );

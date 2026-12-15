@@ -19,13 +19,13 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final s = store.s;
     final drafts = store.draftTransactions;
     final recent = store.transactions.take(6).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        // 1. Kartu Utama: Kas Kantor di Tanganmu
         Card(
           color: colors.primaryContainer,
           elevation: 0,
@@ -43,7 +43,7 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Kas Kantor di Tanganmu',
+                        s.officeCashTitle,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: colors.onPrimaryContainer,
                         ),
@@ -53,7 +53,7 @@ class DashboardScreen extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: () => showCashOpnameSheet(context, store),
                       icon: const Icon(Icons.fact_check_outlined, size: 18),
-                      label: const Text('Cek Fisik'),
+                      label: Text(s.checkPhysical),
                     ),
                   ],
                 ),
@@ -67,7 +67,7 @@ class DashboardScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Uang kantor yang seharusnya ada di dompet/amplopmu saat ini',
+                  s.officeCashHint,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onPrimaryContainer.withValues(alpha: 0.8),
                   ),
@@ -77,8 +77,6 @@ class DashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-
-        // 2 & 3. Dua Kartu Pemantau: Kasbon Tim & Talangan Pribadi
         Row(
           children: [
             Expanded(
@@ -94,7 +92,7 @@ class DashboardScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Uang di Tim',
+                          s.teamCashTitle,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: colors.onSecondaryContainer,
                           ),
@@ -109,7 +107,7 @@ class DashboardScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${store.activeKasbons.length} kasbon aktif',
+                          '${store.activeKasbons.length} ${s.activeKasbonCountLabel}',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -134,7 +132,7 @@ class DashboardScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Talangan Pribadi',
+                          s.personalAdvanceTitle,
                           style: theme.textTheme.labelLarge,
                         ),
                         const SizedBox(height: 6),
@@ -147,8 +145,8 @@ class DashboardScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           store.unreimbursedPersonalTotal > 0
-                              ? 'Perlu diganti kantor'
-                              : 'Aman, tidak ada',
+                              ? s.needsReimburse
+                              : s.allClear,
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -159,7 +157,6 @@ class DashboardScreen extends StatelessWidget {
             ),
           ],
         ),
-
         if (drafts.isNotEmpty) ...[
           const SizedBox(height: 12),
           Card(
@@ -167,14 +164,12 @@ class DashboardScreen extends StatelessWidget {
             elevation: 0,
             child: ListTile(
               leading: const Icon(Icons.edit_note),
-              title: Text('${drafts.length} Catatan Kilat belum dilengkapi'),
-              subtitle: const Text('Ketuk untuk lihat di Riwayat'),
+              title: Text('${drafts.length} Draft'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => onNavigateTab(3),
             ),
           ),
         ],
-
         if (store.pendingKasbonChangeTotal > 0) ...[
           const SizedBox(height: 12),
           Card(
@@ -183,73 +178,61 @@ class DashboardScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.payments_outlined),
               title: Text(
-                'Sisa kasbon belum kembali: ${formatRupiah(store.pendingKasbonChangeTotal)}',
+                '${s.statusPendingReturn}: ${formatRupiah(store.pendingKasbonChangeTotal)}',
               ),
-              subtitle: const Text('Ketuk untuk tandai sudah diterima'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => onNavigateTab(1),
             ),
           ),
         ],
-
         const SizedBox(height: 18),
-        Text('Aksi Cepat', style: theme.textTheme.titleMedium),
+        Text(s.quickActions, style: theme.textTheme.titleMedium),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
-              child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.green.shade50,
-                  foregroundColor: Colors.green.shade800,
-                ),
-                onPressed: () => showTopUpSheet(context, store),
-                icon: Icon(Icons.add_card, color: Colors.green.shade700),
-                label: const Text('Terima'),
+              child: _QuickActionTile(
+                icon: Icons.add_card,
+                label: s.receiveCash,
+                backgroundColor: Colors.green.shade50,
+                foregroundColor: Colors.green.shade800,
+                iconColor: Colors.green.shade700,
+                onTap: () => showTopUpSheet(context, store),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
-              child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.deepOrange.shade50,
-                  foregroundColor: Colors.deepOrange.shade800,
-                ),
-                onPressed: () => showDirectExpenseSheet(context, store),
-                icon: Icon(
-                  Icons.shopping_bag_outlined,
-                  color: Colors.deepOrange.shade700,
-                ),
-                label: const Text('Belanja'),
+              child: _QuickActionTile(
+                icon: Icons.shopping_bag_outlined,
+                label: s.expense,
+                backgroundColor: Colors.deepOrange.shade50,
+                foregroundColor: Colors.deepOrange.shade800,
+                iconColor: Colors.deepOrange.shade700,
+                onTap: () => showDirectExpenseSheet(context, store),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
-              child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.indigo.shade50,
-                  foregroundColor: Colors.indigo.shade800,
-                ),
-                onPressed: () => showAddKasbonSheet(context, store),
-                icon: Icon(
-                  Icons.group_add_outlined,
-                  color: Colors.indigo.shade700,
-                ),
-                label: const Text('Kasbon'),
+              child: _QuickActionTile(
+                icon: Icons.group_add_outlined,
+                label: s.kasbon,
+                backgroundColor: Colors.indigo.shade50,
+                foregroundColor: Colors.indigo.shade800,
+                iconColor: Colors.indigo.shade700,
+                onTap: () => showAddKasbonSheet(context, store),
               ),
             ),
           ],
         ),
-
         const SizedBox(height: 20),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Aktivitas Terbaru', style: theme.textTheme.titleMedium),
+            Text(s.recentActivity, style: theme.textTheme.titleMedium),
             if (store.transactions.isNotEmpty)
               TextButton(
                 onPressed: () => onNavigateTab(3),
-                child: const Text('Lihat Semua'),
+                child: Text(s.seeAll),
               ),
           ],
         ),
@@ -261,15 +244,15 @@ class DashboardScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  const Text(
-                    'Belum ada catatan transaksi.',
+                  Text(
+                    s.noTransactions,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: store.seedDemoData,
                     icon: const Icon(Icons.auto_fix_high),
-                    label: const Text('Isi Data Contoh (Simulasi)'),
+                    label: Text(s.seedDemo),
                   ),
                 ],
               ),
@@ -290,6 +273,7 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = store.s;
     final isIncoming = tx.type == TransactionType.topUp ||
         tx.type == TransactionType.kasbonReturn;
     final isPersonal = tx.fundingSource == FundingSource.personalCash &&
@@ -307,7 +291,7 @@ class _TransactionTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${tx.category} • ${isPersonal ? 'Uang Pribadi' : 'Kas Kantor'}\n'
+          '${tx.category} • ${isPersonal ? s.personalCashSource : s.officeCashSource}\n'
           '${formatShortDate(tx.createdAt)}${tx.isDraft ? ' • DRAFT' : ''}',
         ),
         isThreeLine: true,
@@ -316,6 +300,59 @@ class _TransactionTile extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: isIncoming ? Colors.green.shade700 : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.iconColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final Color iconColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: iconColor, size: 24),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: foregroundColor,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

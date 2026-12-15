@@ -1,17 +1,35 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../l10n/app_strings.dart';
 import '../models/petty_cash_models.dart';
 
 class PettyCashStore extends ChangeNotifier {
   static const _txKey = 'petty_cash_transactions_v1';
   static const _kasbonKey = 'petty_cash_kasbons_v1';
+  static const _categoriesKey = 'petty_cash_categories_v1';
+  static const _langKey = 'petty_cash_language_v1';
+
+  static const defaultCategories = [
+    'ATK',
+    'Konsumsi',
+    'Transportasi',
+    'Perlengkapan',
+    'Kurir / Ongkir',
+    'Lainnya',
+  ];
 
   final List<PettyCashTransaction> _transactions = [];
   final List<KasbonRecord> _kasbons = [];
+  final List<String> _categories = List.of(defaultCategories);
+  AppLanguage _language = AppLanguage.id;
   bool _isLoaded = false;
 
   bool get isLoaded => _isLoaded;
+  AppLanguage get language => _language;
+  AppStrings get s => AppStrings(_language);
+
+  List<String> get categories => List.unmodifiable(_categories);
 
   List<PettyCashTransaction> get transactions =>
       List.unmodifiable(_transactions);
@@ -36,7 +54,6 @@ class PettyCashStore extends ChangeNotifier {
   List<PettyCashTransaction> get draftTransactions =>
       _transactions.where((t) => t.isDraft).toList();
 
-  /// Saldo Kas Kantor yang seharusnya ada di tangan saat ini.
   int get officeCashBalance {
     var balance = 0;
     for (final tx in _transactions) {
@@ -54,15 +71,12 @@ class PettyCashStore extends ChangeNotifier {
     return balance;
   }
 
-  /// Total uang kantor yang sedang dipegang anggota tim (belum LPJ).
   int get activeKasbonTotal =>
       activeKasbons.fold(0, (sum, item) => sum + item.initialAmount);
 
-  /// Total sisa uang kasbon yang sudah dilaporkan tapi belum dikembalikan ke tanganmu.
   int get pendingKasbonChangeTotal =>
       pendingReturnKasbons.fold(0, (sum, item) => sum + item.pendingChange);
 
-  /// Total uang pribadimu yang terpakai untuk kantor dan belum diganti.
   int get unreimbursedPersonalTotal => unreimbursedPersonalExpenses.fold(
         0,
         (sum, item) => sum + item.amount,
@@ -83,6 +97,21 @@ class PettyCashStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final txRaw = prefs.getString(_txKey);
     final kasbonRaw = prefs.getString(_kasbonKey);
+    final savedCats = prefs.getStringList(_categoriesKey);
+    final savedLang = prefs.getString(_langKey);
+
+    if (savedLang != null) {
+      _language = AppLanguage.values.firstWhere(
+        (e) => e.name == savedLang,
+        orElse: () => AppLanguage.id,
+      );
+    }
+
+    if (savedCats != null && savedCats.isNotEmpty) {
+      _categories
+        ..clear()
+        ..addAll(savedCats);
+    }
 
     _transactions.clear();
     if (txRaw != null && txRaw.isNotEmpty) {
@@ -116,6 +145,8 @@ class PettyCashStore extends ChangeNotifier {
       _kasbonKey,
       jsonEncode(_kasbons.map((e) => e.toJson()).toList()),
     );
+    await prefs.setStringList(_categoriesKey, _categories);
+    await prefs.setString(_langKey, _language.name);
   }
 
   void _sortAll() {
@@ -123,12 +154,46 @@ class PettyCashStore extends ChangeNotifier {
     _kasbons.sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  Future<void> setLanguage(AppLanguage lang) async {
+    if (_language == lang) return;
+    _language = lang;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> toggleLanguage() {
+    return setLanguage(
+      _language == AppLanguage.id ? AppLanguage.en : AppLanguage.id,
+    );
+  }
+
+  Future<void> addCategory(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final exists = _categories.any(
+      (c) => c.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (exists) return;
+    _categories.add(trimmed);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeCategory(String name) async {
+    if (_categories.length <= 1) return;
+    _categories.remove(name);
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> addTopUp({
     required int amount,
+    String receivedFrom = '',
     required String note,
     String? receiptPath,
     DateTime? createdAt,
   }) async {
+    final fromText = receivedFrom.trim();
     _transactions.add(
       PettyCashTransaction(
         id: _nextId('tx'),
@@ -137,7 +202,12 @@ class PettyCashStore extends ChangeNotifier {
         fundingSource: FundingSource.officeCash,
         amount: amount,
         category: 'Dana Kantor',
-        note: note.isEmpty ? 'Terima dana petty cash dari kantor' : note,
+        receivedFrom: fromText.isEmpty ? null : fromText,
+        note: note.isEmpty
+            ? (fromText.isNotEmpty
+                ? 'Terima cash dari $fromText'
+                : 'Terima dana petty cash')
+            : note,
         receiptPath: receiptPath,
       ),
     );
@@ -179,6 +249,7 @@ class PettyCashStore extends ChangeNotifier {
     required String category,
     required String note,
     required FundingSource fundingSource,
+    String? receivedFrom,
     DateTime? createdAt,
     String? receiptPath,
     bool? isDraft,
@@ -189,6 +260,7 @@ class PettyCashStore extends ChangeNotifier {
       amount: amount,
       category: category,
       note: note.isEmpty ? '-' : note,
+      receivedFrom: receivedFrom ?? _transactions[idx].receivedFrom,
       fundingSource: fundingSource,
       receiptPath: receiptPath ?? _transactions[idx].receiptPath,
       createdAt: createdAt ?? _transactions[idx].createdAt,
@@ -234,7 +306,6 @@ class PettyCashStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// Mencocokkan uang fisik dengan saldo aplikasi dan mencatat selisihnya.
   Future<void> applyCashOpnameAdjustment({
     required int physicalAmount,
     bool asDraft = false,
@@ -278,13 +349,13 @@ class PettyCashStore extends ChangeNotifier {
   String buildCsvReport() {
     String esc(String v) => '"${v.replaceAll('"', '""')}"';
     final buf = StringBuffer();
-    buf.writeln('RINGKASAN PETTY CASH');
-    buf.writeln('Kas Kantor di Tangan,$officeCashBalance');
-    buf.writeln('Uang di Tim (Kasbon Aktif),$activeKasbonTotal');
-    buf.writeln('Talangan Pribadi Belum Diganti,$unreimbursedPersonalTotal');
+    buf.writeln('PETTY CASH MANAGEMENT REPORT');
+    buf.writeln('Office Cash on Hand,$officeCashBalance');
+    buf.writeln('Cash with Team,$activeKasbonTotal');
+    buf.writeln('Personal Advance,$unreimbursedPersonalTotal');
     buf.writeln('');
     buf.writeln(
-      'ID,Tanggal,Jenis,Sumber Dana,Kategori,Nominal,Keterangan,Status,Link Nota',
+      'ID,Time,Type,Funding Source,From,Category,Amount,Note,Status,Receipt Link',
     );
     for (final tx in _transactions) {
       buf.writeln([
@@ -294,6 +365,7 @@ class PettyCashStore extends ChangeNotifier {
         esc(tx.fundingSource == FundingSource.officeCash
             ? 'Kas Kantor'
             : 'Uang Pribadi'),
+        esc(tx.receivedFrom ?? ''),
         esc(tx.category),
         tx.amount.toString(),
         esc(tx.note),
@@ -303,12 +375,13 @@ class PettyCashStore extends ChangeNotifier {
     }
     buf.writeln('');
     buf.writeln(
-      'ID Kasbon,Tanggal Beri,Anggota Tim,Keperluan,Nominal Awal,Status,Total Belanja,Sisa,Kembalian Diterima',
+      'Kasbon ID,Time,Email,Name,Purpose,Initial Amount,Status,Spent,Remaining,Returned',
     );
     for (final kb in _kasbons) {
       buf.writeln([
         esc(kb.id),
         esc(kb.createdAt.toIso8601String()),
+        esc(kb.memberEmail),
         esc(kb.memberName),
         esc(kb.purpose),
         kb.initialAmount.toString(),
@@ -323,7 +396,7 @@ class PettyCashStore extends ChangeNotifier {
 
   String buildWhatsAppSummary() {
     final buf = StringBuffer();
-    buf.writeln('*LAPORAN PETTY CASH KANTOR*');
+    buf.writeln('*PETTY CASH MANAGEMENT REPORT*');
     buf.writeln('Kas Kantor di Tangan: $officeCashBalance');
     buf.writeln('Uang di Tim (Kasbon): $activeKasbonTotal');
     buf.writeln('Talangan Pribadi: $unreimbursedPersonalTotal');
@@ -331,32 +404,41 @@ class PettyCashStore extends ChangeNotifier {
       buf.writeln('');
       buf.writeln('*Kasbon Berjalan:*');
       for (final kb in activeKasbons) {
-        buf.writeln('- ${kb.memberName}: ${kb.initialAmount} (${kb.purpose})');
+        buf.writeln(
+          '- ${kb.displayTarget}: ${kb.initialAmount} (${kb.purpose})',
+        );
       }
     }
     return buf.toString();
   }
 
   Future<void> addKasbon({
-    required String memberName,
+    required String memberEmail,
+    String memberName = '',
     required int amount,
     required String purpose,
+    String? receiptPath,
     DateTime? createdAt,
   }) async {
     final kasbonId = _nextId('kb');
     final now = createdAt ?? DateTime.now();
+    final email = memberEmail.trim();
+    final name = memberName.trim();
 
     _kasbons.add(
       KasbonRecord(
         id: kasbonId,
         createdAt: now,
-        memberName: memberName,
+        memberEmail: email,
+        memberName: name,
         purpose: purpose,
         initialAmount: amount,
         status: KasbonStatus.active,
+        receiptPath: receiptPath,
       ),
     );
 
+    final targetLabel = name.isNotEmpty ? '$name ($email)' : email;
     _transactions.add(
       PettyCashTransaction(
         id: _nextId('tx'),
@@ -365,8 +447,9 @@ class PettyCashStore extends ChangeNotifier {
         fundingSource: FundingSource.officeCash,
         amount: amount,
         category: 'Kasbon Tim',
-        note: 'Kasbon ke $memberName ($purpose)',
+        note: 'Kasbon ke $targetLabel ($purpose)',
         kasbonId: kasbonId,
+        receiptPath: receiptPath,
       ),
     );
 
@@ -382,9 +465,11 @@ class PettyCashStore extends ChangeNotifier {
 
   Future<void> updateKasbon({
     required String kasbonId,
-    required String memberName,
+    required String memberEmail,
+    String memberName = '',
     required int initialAmount,
     required String purpose,
+    String? receiptPath,
     DateTime? createdAt,
   }) async {
     final idx = _kasbons.indexWhere((k) => k.id == kasbonId);
@@ -392,6 +477,8 @@ class PettyCashStore extends ChangeNotifier {
 
     final existing = _kasbons[idx];
     final newCreatedAt = createdAt ?? existing.createdAt;
+    final email = memberEmail.trim();
+    final name = memberName.trim();
     var returnedAmount = existing.returnedAmount;
     if (existing.status == KasbonStatus.settled) {
       final diff = initialAmount - existing.spentAmount;
@@ -399,21 +486,25 @@ class PettyCashStore extends ChangeNotifier {
     }
 
     _kasbons[idx] = existing.copyWith(
-      memberName: memberName,
+      memberEmail: email,
+      memberName: name,
       initialAmount: initialAmount,
       purpose: purpose,
       createdAt: newCreatedAt,
+      receiptPath: receiptPath ?? existing.receiptPath,
       returnedAmount: returnedAmount,
     );
 
+    final targetLabel = name.isNotEmpty ? '$name ($email)' : email;
     final txIdx = _transactions.indexWhere(
       (t) => t.kasbonId == kasbonId && t.type == TransactionType.kasbonOut,
     );
     if (txIdx != -1) {
       _transactions[txIdx] = _transactions[txIdx].copyWith(
         amount: initialAmount,
-        note: 'Kasbon ke $memberName ($purpose)',
+        note: 'Kasbon ke $targetLabel ($purpose)',
         createdAt: newCreatedAt,
+        receiptPath: receiptPath ?? _transactions[txIdx].receiptPath,
       );
     }
 
@@ -434,6 +525,7 @@ class PettyCashStore extends ChangeNotifier {
     required String kasbonId,
     required int spentAmount,
     required bool isChangeReturned,
+    List<KasbonUsageItem> usages = const [],
     FundingSource shortfallSource = FundingSource.officeCash,
     String? settlementNote,
     String? receiptPath,
@@ -453,7 +545,8 @@ class PettyCashStore extends ChangeNotifier {
       isChangeReturned: returnedAmount == 0 ? true : isChangeReturned,
       settledAt: now,
       settlementNote: settlementNote,
-      receiptPath: receiptPath,
+      settlementReceiptPath: receiptPath,
+      usages: usages,
     );
 
     if (returnedAmount > 0 && isChangeReturned) {
@@ -465,7 +558,7 @@ class PettyCashStore extends ChangeNotifier {
           fundingSource: FundingSource.officeCash,
           amount: returnedAmount,
           category: 'Kembalian Kasbon',
-          note: 'Kembalian kasbon dari ${existing.memberName}',
+          note: 'Kembalian kasbon dari ${existing.displayTarget}',
           kasbonId: kasbonId,
           receiptPath: receiptPath,
         ),
@@ -481,7 +574,7 @@ class PettyCashStore extends ChangeNotifier {
           amount: shortfall,
           category: 'Tambahan Kasbon',
           note:
-              'Kurang bayar kasbon ${existing.memberName} (${existing.purpose})',
+              'Kurang bayar kasbon ${existing.displayTarget} (${existing.purpose})',
           kasbonId: kasbonId,
           receiptPath: receiptPath,
         ),
@@ -508,7 +601,7 @@ class PettyCashStore extends ChangeNotifier {
         fundingSource: FundingSource.officeCash,
         amount: existing.pendingChange,
         category: 'Kembalian Kasbon',
-        note: 'Kembalian kasbon dari ${existing.memberName}',
+        note: 'Kembalian kasbon dari ${existing.displayTarget}',
         kasbonId: kasbonId,
       ),
     );
@@ -570,6 +663,7 @@ class PettyCashStore extends ChangeNotifier {
         fundingSource: FundingSource.officeCash,
         amount: 2000000,
         category: 'Dana Kantor',
+        receivedFrom: 'Finance Kantor',
         note: 'Drop dana petty cash minggu ini',
       ),
       PettyCashTransaction(
@@ -597,7 +691,7 @@ class PettyCashStore extends ChangeNotifier {
         fundingSource: FundingSource.officeCash,
         amount: 300000,
         category: 'Kasbon Tim',
-        note: 'Kasbon ke Budi (Beli perlengkapan gudang)',
+        note: 'Kasbon ke Budi (budi@kantor.com) (Beli perlengkapan gudang)',
         kasbonId: 'kb_demo_1',
       ),
     ]);
@@ -606,6 +700,7 @@ class PettyCashStore extends ChangeNotifier {
       KasbonRecord(
         id: 'kb_demo_1',
         createdAt: now.subtract(const Duration(hours: 2)),
+        memberEmail: 'budi@kantor.com',
         memberName: 'Budi',
         purpose: 'Beli perlengkapan gudang',
         initialAmount: 300000,
