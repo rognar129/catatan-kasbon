@@ -213,7 +213,7 @@ class _KasbonCard extends StatelessWidget {
                   ),
                 ],
               ],
-              ] else if (hasPendingReturn) ...[
+              if (hasPendingReturn) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
