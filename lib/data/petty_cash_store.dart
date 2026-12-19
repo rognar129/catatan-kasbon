@@ -147,7 +147,8 @@ class PettyCashStore extends ChangeNotifier {
 
   int get officeCashBalance {
     final p = getPocketById(PocketCard.defaultOfficeCashId);
-    return p == null ? 0 : getPocketBalance(p);
+    if (p != null) return getPocketBalance(p);
+    return totalAllCashWallets;
   }
 
   int get totalAllCashWallets =>
@@ -317,7 +318,7 @@ class PettyCashStore extends ChangeNotifier {
 
   bool canDeletePocket(String id) {
     final p = getPocketById(id);
-    if (p == null || p.isDefault) return false;
+    if (p == null || _pockets.length <= 1) return false;
     final usedInTx = _transactions.any(
       (t) => t.pocketId == id || t.toPocketId == id,
     );

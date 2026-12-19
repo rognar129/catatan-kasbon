@@ -278,6 +278,18 @@ Future<void> showTopUpSheet(
   final fromCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   final wallets = store.cashWalletPockets;
+  if (wallets.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          s.isEn
+              ? 'Please add a Cash / Bank card first.'
+              : 'Tambahkan minimal 1 kartu Kas / Dompet dulu.',
+        ),
+      ),
+    );
+    return;
+  }
   var pocketId = initialPocketId != null &&
           wallets.any((w) => w.id == initialPocketId)
       ? initialPocketId
@@ -415,6 +427,18 @@ Future<void> showDirectExpenseSheet(
   final amountCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
   final selectable = store.expenseSelectablePockets;
+  if (selectable.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          s.isEn
+              ? 'Please add a Cash or Reimbursement card first.'
+              : 'Tambahkan minimal 1 kartu Kas atau Talangan dulu.',
+        ),
+      ),
+    );
+    return;
+  }
   var pocketId = initialPocketId != null &&
           selectable.any((p) => p.id == initialPocketId)
       ? initialPocketId
@@ -587,6 +611,18 @@ Future<void> showAddKasbonSheet(
   final purposeCtrl = TextEditingController();
   final wallets = store.cashWalletPockets;
   final advances = store.advancePockets;
+  if (wallets.isEmpty || advances.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          s.isEn
+              ? 'Need at least 1 Cash card and 1 Advance card.'
+              : 'Butuh minimal 1 kartu Kas dan 1 kartu Kasbon.',
+        ),
+      ),
+    );
+    return;
+  }
   var sourcePocketId = wallets.first.id;
   var advancePocketId = advances.first.id;
   var selectedDate = DateTime.now();
@@ -1664,6 +1700,16 @@ Future<void> showKasbonDetailSheet(
                     _ReceiptPreview(receiptPath: current.settlementReceiptPath!),
                   ],
                   const SizedBox(height: 18),
+                  if (existing != null && !canDelete)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        s.isEn
+                            ? 'Card cannot be deleted while it still has transactions or is the last card.'
+                            : 'Kartu tidak bisa dihapus jika masih memiliki transaksi atau merupakan kartu terakhir.',
+                        style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                    ),
                   Row(
                     children: [
                       OutlinedButton.icon(
@@ -2042,6 +2088,16 @@ Future<void> showPocketFormSheet(
                         .toList(),
                   ),
                   const SizedBox(height: 18),
+                  if (existing != null && !canDelete)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        s.isEn
+                            ? 'Card cannot be deleted while it still has transactions or is the last card.'
+                            : 'Kartu tidak bisa dihapus jika masih memiliki transaksi atau merupakan kartu terakhir.',
+                        style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                    ),
                   Row(
                     children: [
                       if (canDelete) ...[

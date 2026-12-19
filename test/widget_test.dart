@@ -195,5 +195,14 @@ void main() {
     expect(store.getPocketBalance(jungleCard), 6000000);
     expect(store.officeCashBalance, 4700000);
     expect(store.transactionsForPocket(jungleCard.id).length, 2);
+
+    // Default cards can also be deleted when unused
+    final freshStore = PettyCashStore();
+    await freshStore.load();
+    final deletedDefault = await freshStore.deletePocket(
+      PocketCard.defaultPersonalAdvanceId,
+    );
+    expect(deletedDefault, isTrue);
+    expect(freshStore.pockets.length, 2);
   });
 }

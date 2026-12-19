@@ -22,141 +22,222 @@ class DashboardScreen extends StatelessWidget {
     final s = store.s;
     final drafts = store.draftTransactions;
     final recent = store.transactions.take(6).toList();
+    final officePocket = store.getPocketById(PocketCard.defaultOfficeCashId);
+    final teamPocket = store.getPocketById(PocketCard.defaultTeamAdvanceId);
+    final personalPocket =
+        store.getPocketById(PocketCard.defaultPersonalAdvanceId);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Card(
-          color: colors.primaryContainer,
-          elevation: 0,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        if (officePocket != null) ...[
+          Card(
+            color: colors.primaryContainer,
+            elevation: 0,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onLongPress: () =>
+                  showPocketFormSheet(context, store, existing: officePocket),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.account_balance_wallet,
-                      color: colors.onPrimaryContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        s.officeCashTitle,
-                        style: theme.textTheme.titleMedium?.copyWith(
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.account_balance_wallet,
                           color: colors.onPrimaryContainer,
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            officePocket.name == 'Cash on Hand'
+                                ? s.officeCashTitle
+                                : officePocket.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: s.editCard,
+                          onPressed: () => showPocketFormSheet(
+                            context,
+                            store,
+                            existing: officePocket,
+                          ),
+                          icon: Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: colors.onPrimaryContainer,
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => showCashOpnameSheet(context, store),
+                          icon: const Icon(Icons.fact_check_outlined, size: 18),
+                          label: Text(s.checkPhysical),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      formatRupiah(store.getPocketBalance(officePocket)),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.onPrimaryContainer,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => showCashOpnameSheet(context, store),
-                      icon: const Icon(Icons.fact_check_outlined, size: 18),
-                      label: Text(s.checkPhysical),
+                    const SizedBox(height: 6),
+                    Text(
+                      s.officeCashHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onPrimaryContainer.withValues(alpha: 0.8),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  formatRupiah(store.officeCashBalance),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colors.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  s.officeCashHint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onPrimaryContainer.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Card(
-                color: colors.secondaryContainer,
-                elevation: 0,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => onNavigateTab(1),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.teamCashTitle,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: colors.onSecondaryContainer,
-                          ),
+          const SizedBox(height: 12),
+        ],
+        if (teamPocket != null || personalPocket != null)
+          Row(
+            children: [
+              if (teamPocket != null)
+                Expanded(
+                  child: Card(
+                    color: colors.secondaryContainer,
+                    elevation: 0,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => onNavigateTab(1),
+                      onLongPress: () => showPocketFormSheet(
+                        context,
+                        store,
+                        existing: teamPocket,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    teamPocket.name == 'Uang di Tim'
+                                        ? s.teamCashTitle
+                                        : teamPocket.name,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: colors.onSecondaryContainer,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => showPocketFormSheet(
+                                    context,
+                                    store,
+                                    existing: teamPocket,
+                                  ),
+                                  child: Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                    color: colors.onSecondaryContainer,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              formatRupiah(store.getPocketBalance(teamPocket)),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.onSecondaryContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${store.activeKasbons.length} ${s.activeKasbonCountLabel}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          formatRupiah(store.activeKasbonTotal),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colors.onSecondaryContainer,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${store.activeKasbons.length} ${s.activeKasbonCountLabel}',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Card(
-                color: store.unreimbursedPersonalTotal > 0
-                    ? colors.errorContainer
-                    : colors.surfaceContainerHighest,
-                elevation: 0,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => onNavigateTab(2),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.personalAdvanceTitle,
-                          style: theme.textTheme.labelLarge,
+              if (teamPocket != null && personalPocket != null)
+                const SizedBox(width: 10),
+              if (personalPocket != null)
+                Expanded(
+                  child: Card(
+                    color: store.getPocketBalance(personalPocket) > 0
+                        ? colors.errorContainer
+                        : colors.surfaceContainerHighest,
+                    elevation: 0,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => onNavigateTab(2),
+                      onLongPress: () => showPocketFormSheet(
+                        context,
+                        store,
+                        existing: personalPocket,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    personalPocket.name == 'Talangan Pribadi'
+                                        ? s.personalAdvanceTitle
+                                        : personalPocket.name,
+                                    style: theme.textTheme.labelLarge,
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => showPocketFormSheet(
+                                    context,
+                                    store,
+                                    existing: personalPocket,
+                                  ),
+                                  child: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              formatRupiah(
+                                store.getPocketBalance(personalPocket),
+                              ),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              store.getPocketBalance(personalPocket) > 0
+                                  ? s.needsReimburse
+                                  : s.allClear,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          formatRupiah(store.unreimbursedPersonalTotal),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          store.unreimbursedPersonalTotal > 0
-                              ? s.needsReimburse
-                              : s.allClear,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
