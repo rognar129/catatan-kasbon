@@ -16,11 +16,12 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   String _filter = 'all';
+  String? _selectedPocketId;
 
   @override
   Widget build(BuildContext context) {
     final s = widget.store.s;
-    final all = widget.store.transactions;
+    final all = widget.store.transactionsForPocket(_selectedPocketId);
     final filtered = all.where((tx) {
       switch (_filter) {
         case 'draft':
@@ -36,6 +37,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: DropdownButtonFormField<String?>(
+            initialValue: _selectedPocketId,
+            decoration: InputDecoration(
+              labelText: s.selectCardLabel,
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text(s.allCards),
+              ),
+              ...widget.store.pockets.map(
+                (p) => DropdownMenuItem<String?>(
+                  value: p.id,
+                  child: Text(p.name),
+                ),
+              ),
+            ],
+            onChanged: (val) => setState(() => _selectedPocketId = val),
+          ),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

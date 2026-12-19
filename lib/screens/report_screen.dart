@@ -24,6 +24,7 @@ class ReportScreen extends StatefulWidget {
 
 class _ReportScreenState extends State<ReportScreen> {
   ReportPeriod _period = ReportPeriod.all;
+  String? _selectedPocketId;
   bool _isGeneratingPdf = false;
 
   bool _matchesPeriod(DateTime dt) {
@@ -93,10 +94,12 @@ class _ReportScreenState extends State<ReportScreen> {
     final store = widget.store;
     final s = store.s;
 
+    final baseTx = store.transactionsForPocket(_selectedPocketId);
+    final baseKasbon = store.kasbonsForPocket(_selectedPocketId);
     final filteredTx =
-        store.transactions.where((t) => _matchesPeriod(t.createdAt)).toList();
+        baseTx.where((t) => _matchesPeriod(t.createdAt)).toList();
     final filteredKasbon =
-        store.kasbons.where((k) => _matchesPeriod(k.createdAt)).toList();
+        baseKasbon.where((k) => _matchesPeriod(k.createdAt)).toList();
 
     final totalIn = filteredTx
         .where((t) => t.type == TransactionType.topUp)
@@ -149,6 +152,28 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String?>(
+          initialValue: _selectedPocketId,
+          decoration: InputDecoration(
+            labelText: s.selectCardLabel,
+            isDense: true,
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem<String?>(
+              value: null,
+              child: Text(s.allCards),
+            ),
+            ...store.pockets.map(
+              (p) => DropdownMenuItem<String?>(
+                value: p.id,
+                child: Text(p.name),
+              ),
+            ),
+          ],
+          onChanged: (val) => setState(() => _selectedPocketId = val),
         ),
         const SizedBox(height: 14),
 

@@ -30,6 +30,10 @@ class TransactionBadgeAvatar extends StatelessWidget {
         badgeBg = Colors.purple.shade100;
         badgeFg = Colors.purple.shade800;
         badgeIcon = Icons.check_circle_outline;
+      case TransactionType.transfer:
+        badgeBg = Colors.blue.shade100;
+        badgeFg = Colors.blue.shade800;
+        badgeIcon = Icons.swap_horiz;
     }
 
     return CircleAvatar(

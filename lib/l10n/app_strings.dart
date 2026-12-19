@@ -129,4 +129,24 @@ class AppStrings {
   String get menuClear => isEn ? 'Clear All Data' : 'Kosongkan Semua Data';
   String get menuLanding =>
       isEn ? 'Back to Landing Page' : 'Kembali ke Landing Page';
+
+  // Pockets / Custom Cards
+  String get cardsTitle => isEn ? 'Cash & Advance Cards' : 'Kartu Kas & Dana';
+  String get addCard => isEn ? 'Add Card' : 'Tambah Kartu';
+  String get editCard => isEn ? 'Edit Card' : 'Edit Kartu';
+  String get cardNameLabel => isEn ? 'Card Name' : 'Nama Kartu';
+  String get cardTypeLabel => isEn ? 'Card Type' : 'Tipe Kartu';
+  String get typeCashWallet =>
+      isEn ? 'Cash / Bank Wallet' : 'Kas / Dompet / Bank';
+  String get typeAdvance =>
+      isEn ? 'Team / Vendor Advance' : 'Kasbon / Titipan';
+  String get typeReimbursement =>
+      isEn ? 'Personal / Reimburse' : 'Talangan / Reimburse';
+  String get transfer => isEn ? 'Transfer' : 'Transfer';
+  String get transferTitle =>
+      isEn ? 'Transfer Between Cash Cards' : 'Pindah Saldo Antar Kas';
+  String get fromCardLabel => isEn ? 'From Card' : 'Dari Kartu';
+  String get toCardLabel => isEn ? 'To Card' : 'Ke Kartu';
+  String get selectCardLabel => isEn ? 'Card / Source' : 'Pilih Kartu';
+  String get allCards => isEn ? 'All Cards' : 'Semua Kartu';
 }

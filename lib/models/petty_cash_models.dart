@@ -4,6 +4,7 @@ enum TransactionType {
   kasbonOut,
   kasbonReturn,
   reimbursePersonal,
+  transfer,
 }
 
 enum FundingSource {
@@ -16,6 +17,68 @@ enum KasbonStatus {
   settled,
 }
 
+enum PocketType {
+  cashWallet,
+  advance,
+  reimbursement,
+}
+
+class PocketCard {
+  const PocketCard({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.colorValue,
+    this.isDefault = false,
+  });
+
+  static const defaultOfficeCashId = 'office_cash';
+  static const defaultTeamAdvanceId = 'team_advance';
+  static const defaultPersonalAdvanceId = 'personal_advance';
+
+  final String id;
+  final String name;
+  final PocketType type;
+  final int colorValue;
+  final bool isDefault;
+
+  PocketCard copyWith({
+    String? id,
+    String? name,
+    PocketType? type,
+    int? colorValue,
+    bool? isDefault,
+  }) {
+    return PocketCard(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      colorValue: colorValue ?? this.colorValue,
+      isDefault: isDefault ?? this.isDefault,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'type': type.name,
+      'colorValue': colorValue,
+      'isDefault': isDefault,
+    };
+  }
+
+  factory PocketCard.fromJson(Map<String, dynamic> json) {
+    return PocketCard(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      type: PocketType.values.byName(json['type'] as String),
+      colorValue: json['colorValue'] as int,
+      isDefault: json['isDefault'] as bool? ?? false,
+    );
+  }
+}
+
 class PettyCashTransaction {
   const PettyCashTransaction({
     required this.id,
@@ -25,6 +88,8 @@ class PettyCashTransaction {
     required this.amount,
     required this.category,
     required this.note,
+    this.pocketId = PocketCard.defaultOfficeCashId,
+    this.toPocketId,
     this.receivedFrom,
     this.receiptPath,
     this.receiptDriveUrl,
@@ -40,6 +105,8 @@ class PettyCashTransaction {
   final int amount;
   final String category;
   final String note;
+  final String pocketId;
+  final String? toPocketId;
   final String? receivedFrom;
   final String? receiptPath;
   final String? receiptDriveUrl;
@@ -55,6 +122,8 @@ class PettyCashTransaction {
     int? amount,
     String? category,
     String? note,
+    String? pocketId,
+    String? toPocketId,
     String? receivedFrom,
     String? receiptPath,
     String? receiptDriveUrl,
@@ -70,6 +139,8 @@ class PettyCashTransaction {
       amount: amount ?? this.amount,
       category: category ?? this.category,
       note: note ?? this.note,
+      pocketId: pocketId ?? this.pocketId,
+      toPocketId: toPocketId ?? this.toPocketId,
       receivedFrom: receivedFrom ?? this.receivedFrom,
       receiptPath: receiptPath ?? this.receiptPath,
       receiptDriveUrl: receiptDriveUrl ?? this.receiptDriveUrl,
@@ -88,6 +159,8 @@ class PettyCashTransaction {
       'amount': amount,
       'category': category,
       'note': note,
+      'pocketId': pocketId,
+      'toPocketId': toPocketId,
       'receivedFrom': receivedFrom,
       'receiptPath': receiptPath,
       'receiptDriveUrl': receiptDriveUrl,
@@ -98,14 +171,21 @@ class PettyCashTransaction {
   }
 
   factory PettyCashTransaction.fromJson(Map<String, dynamic> json) {
+    final source =
+        FundingSource.values.byName(json['fundingSource'] as String);
+    final defaultPocket = source == FundingSource.personalCash
+        ? PocketCard.defaultPersonalAdvanceId
+        : PocketCard.defaultOfficeCashId;
     return PettyCashTransaction(
       id: json['id'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
       type: TransactionType.values.byName(json['type'] as String),
-      fundingSource: FundingSource.values.byName(json['fundingSource'] as String),
+      fundingSource: source,
       amount: json['amount'] as int,
       category: json['category'] as String,
       note: json['note'] as String,
+      pocketId: json['pocketId'] as String? ?? defaultPocket,
+      toPocketId: json['toPocketId'] as String?,
       receivedFrom: json['receivedFrom'] as String?,
       receiptPath: json['receiptPath'] as String?,
       receiptDriveUrl: json['receiptDriveUrl'] as String?,
@@ -165,6 +245,8 @@ class KasbonRecord {
     required this.purpose,
     required this.initialAmount,
     required this.status,
+    this.sourcePocketId = PocketCard.defaultOfficeCashId,
+    this.advancePocketId = PocketCard.defaultTeamAdvanceId,
     this.spentAmount = 0,
     this.returnedAmount = 0,
     this.isChangeReturned = false,
@@ -182,6 +264,8 @@ class KasbonRecord {
   final String purpose;
   final int initialAmount;
   final KasbonStatus status;
+  final String sourcePocketId;
+  final String advancePocketId;
   final int spentAmount;
   final int returnedAmount;
   final bool isChangeReturned;
@@ -217,6 +301,8 @@ class KasbonRecord {
     String? purpose,
     int? initialAmount,
     KasbonStatus? status,
+    String? sourcePocketId,
+    String? advancePocketId,
     int? spentAmount,
     int? returnedAmount,
     bool? isChangeReturned,
@@ -234,6 +320,8 @@ class KasbonRecord {
       purpose: purpose ?? this.purpose,
       initialAmount: initialAmount ?? this.initialAmount,
       status: status ?? this.status,
+      sourcePocketId: sourcePocketId ?? this.sourcePocketId,
+      advancePocketId: advancePocketId ?? this.advancePocketId,
       spentAmount: spentAmount ?? this.spentAmount,
       returnedAmount: returnedAmount ?? this.returnedAmount,
       isChangeReturned: isChangeReturned ?? this.isChangeReturned,
@@ -255,6 +343,8 @@ class KasbonRecord {
       'purpose': purpose,
       'initialAmount': initialAmount,
       'status': status.name,
+      'sourcePocketId': sourcePocketId,
+      'advancePocketId': advancePocketId,
       'spentAmount': spentAmount,
       'returnedAmount': returnedAmount,
       'isChangeReturned': isChangeReturned,
@@ -278,6 +368,10 @@ class KasbonRecord {
       purpose: json['purpose'] as String,
       initialAmount: json['initialAmount'] as int,
       status: KasbonStatus.values.byName(json['status'] as String),
+      sourcePocketId:
+          json['sourcePocketId'] as String? ?? PocketCard.defaultOfficeCashId,
+      advancePocketId:
+          json['advancePocketId'] as String? ?? PocketCard.defaultTeamAdvanceId,
       spentAmount: json['spentAmount'] as int? ?? 0,
       returnedAmount: json['returnedAmount'] as int? ?? 0,
       isChangeReturned: json['isChangeReturned'] as bool? ?? false,

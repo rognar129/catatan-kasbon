@@ -168,5 +168,32 @@ void main() {
     await store.deleteKasbon(andiId);
     expect(store.officeCashBalance, 700000);
     expect(store.activeKasbons, isEmpty);
+
+    // Custom PocketCard + Transfer (EO Go To Jungle simulation)
+    expect(store.pockets.length, 3);
+    final jungleCard = await store.addPocket(
+      name: 'Event Go To Jungle (Bank)',
+      type: PocketType.cashWallet,
+      colorValue: 0xFF2E7D32,
+    );
+    expect(store.pockets.length, 4);
+
+    await store.addTopUp(
+      amount: 10000000,
+      pocketId: jungleCard.id,
+      receivedFrom: 'Klien Party',
+      note: 'Budget Go To Jungle',
+    );
+    expect(store.getPocketBalance(jungleCard), 10000000);
+
+    await store.addTransfer(
+      fromPocketId: jungleCard.id,
+      toPocketId: PocketCard.defaultOfficeCashId,
+      amount: 4000000,
+      note: 'Tarik tunai lokasi',
+    );
+    expect(store.getPocketBalance(jungleCard), 6000000);
+    expect(store.officeCashBalance, 4700000);
+    expect(store.transactionsForPocket(jungleCard.id).length, 2);
   });
 }

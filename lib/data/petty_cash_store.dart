@@ -7,6 +7,7 @@ import '../models/petty_cash_models.dart';
 class PettyCashStore extends ChangeNotifier {
   static const _txKey = 'petty_cash_transactions_v1';
   static const _kasbonKey = 'petty_cash_kasbons_v1';
+  static const _pocketsKey = 'petty_cash_pockets_v1';
   static const _categoriesKey = 'petty_cash_categories_v1';
   static const _langKey = 'petty_cash_language_v1';
 
@@ -19,8 +20,33 @@ class PettyCashStore extends ChangeNotifier {
     'Lainnya',
   ];
 
+  static const List<PocketCard> defaultPockets = [
+    PocketCard(
+      id: PocketCard.defaultOfficeCashId,
+      name: 'Cash on Hand',
+      type: PocketType.cashWallet,
+      colorValue: 0xFF00796B,
+      isDefault: true,
+    ),
+    PocketCard(
+      id: PocketCard.defaultTeamAdvanceId,
+      name: 'Uang di Tim',
+      type: PocketType.advance,
+      colorValue: 0xFF3949AB,
+      isDefault: true,
+    ),
+    PocketCard(
+      id: PocketCard.defaultPersonalAdvanceId,
+      name: 'Talangan Pribadi',
+      type: PocketType.reimbursement,
+      colorValue: 0xFFD84315,
+      isDefault: true,
+    ),
+  ];
+
   final List<PettyCashTransaction> _transactions = [];
   final List<KasbonRecord> _kasbons = [];
+  final List<PocketCard> _pockets = List.of(defaultPockets);
   final List<String> _categories = List.of(defaultCategories);
   AppLanguage _language = AppLanguage.id;
   bool _isLoaded = false;
@@ -30,6 +56,24 @@ class PettyCashStore extends ChangeNotifier {
   AppStrings get s => AppStrings(_language);
 
   List<String> get categories => List.unmodifiable(_categories);
+  List<PocketCard> get pockets => List.unmodifiable(_pockets);
+
+  List<PocketCard> get cashWalletPockets =>
+      _pockets.where((p) => p.type == PocketType.cashWallet).toList();
+
+  List<PocketCard> get advancePockets =>
+      _pockets.where((p) => p.type == PocketType.advance).toList();
+
+  List<PocketCard> get reimbursementPockets =>
+      _pockets.where((p) => p.type == PocketType.reimbursement).toList();
+
+  List<PocketCard> get expenseSelectablePockets => _pockets
+      .where(
+        (p) =>
+            p.type == PocketType.cashWallet ||
+            p.type == PocketType.reimbursement,
+      )
+      .toList();
 
   List<PettyCashTransaction> get transactions =>
       List.unmodifiable(_transactions);
@@ -54,22 +98,60 @@ class PettyCashStore extends ChangeNotifier {
   List<PettyCashTransaction> get draftTransactions =>
       _transactions.where((t) => t.isDraft).toList();
 
-  int get officeCashBalance {
-    var balance = 0;
-    for (final tx in _transactions) {
-      if (tx.fundingSource != FundingSource.officeCash) continue;
-      switch (tx.type) {
-        case TransactionType.topUp:
-        case TransactionType.kasbonReturn:
-          balance += tx.amount;
-        case TransactionType.expense:
-        case TransactionType.kasbonOut:
-        case TransactionType.reimbursePersonal:
-          balance -= tx.amount;
-      }
-    }
-    return balance;
+  PocketCard? getPocketById(String id) {
+    final idx = _pockets.indexWhere((p) => p.id == id);
+    return idx == -1 ? null : _pockets[idx];
   }
+
+  String pocketName(String id) => getPocketById(id)?.name ?? id;
+
+  int getPocketBalance(PocketCard pocket) {
+    switch (pocket.type) {
+      case PocketType.cashWallet:
+        var balance = 0;
+        for (final tx in _transactions) {
+          if (tx.type == TransactionType.transfer) {
+            if (tx.pocketId == pocket.id) balance -= tx.amount;
+            if (tx.toPocketId == pocket.id) balance += tx.amount;
+            continue;
+          }
+          if (tx.pocketId != pocket.id) continue;
+          switch (tx.type) {
+            case TransactionType.topUp:
+            case TransactionType.kasbonReturn:
+              balance += tx.amount;
+            case TransactionType.expense:
+            case TransactionType.kasbonOut:
+            case TransactionType.reimbursePersonal:
+              balance -= tx.amount;
+            case TransactionType.transfer:
+              break;
+          }
+        }
+        return balance;
+      case PocketType.advance:
+        return activeKasbons
+            .where((k) => k.advancePocketId == pocket.id)
+            .fold(0, (sum, item) => sum + item.remainingWithMember);
+      case PocketType.reimbursement:
+        return _transactions
+            .where(
+              (t) =>
+                  t.type == TransactionType.expense &&
+                  t.pocketId == pocket.id &&
+                  !t.isReimbursed,
+            )
+            .fold(0, (sum, item) => sum + item.amount);
+    }
+  }
+
+  int get officeCashBalance {
+    final p = getPocketById(PocketCard.defaultOfficeCashId);
+    return p == null ? 0 : getPocketBalance(p);
+  }
+
+  int get totalAllCashWallets =>
+      cashWalletPockets.fold(0, (sum, p) => sum + getPocketBalance(p));
 
   int get activeKasbonTotal =>
       activeKasbons.fold(0, (sum, item) => sum + item.remainingWithMember);
@@ -90,6 +172,23 @@ class PettyCashStore extends ChangeNotifier {
       .where((t) => t.type == TransactionType.expense)
       .fold(0, (sum, item) => sum + item.amount);
 
+  List<PettyCashTransaction> transactionsForPocket(String? pocketId) {
+    if (pocketId == null || pocketId.isEmpty) return _transactions;
+    return _transactions
+        .where((t) => t.pocketId == pocketId || t.toPocketId == pocketId)
+        .toList();
+  }
+
+  List<KasbonRecord> kasbonsForPocket(String? pocketId) {
+    if (pocketId == null || pocketId.isEmpty) return _kasbons;
+    return _kasbons
+        .where(
+          (k) =>
+              k.sourcePocketId == pocketId || k.advancePocketId == pocketId,
+        )
+        .toList();
+  }
+
   String _nextId(String prefix) =>
       '${prefix}_${DateTime.now().microsecondsSinceEpoch}';
 
@@ -97,6 +196,7 @@ class PettyCashStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final txRaw = prefs.getString(_txKey);
     final kasbonRaw = prefs.getString(_kasbonKey);
+    final pocketsRaw = prefs.getString(_pocketsKey);
     final savedCats = prefs.getStringList(_categoriesKey);
     final savedLang = prefs.getString(_langKey);
 
@@ -111,6 +211,17 @@ class PettyCashStore extends ChangeNotifier {
       _categories
         ..clear()
         ..addAll(savedCats);
+    }
+
+    _pockets.clear();
+    if (pocketsRaw != null && pocketsRaw.isNotEmpty) {
+      final decoded = jsonDecode(pocketsRaw) as List<dynamic>;
+      _pockets.addAll(
+        decoded.map((e) => PocketCard.fromJson(e as Map<String, dynamic>)),
+      );
+    }
+    if (_pockets.isEmpty) {
+      _pockets.addAll(defaultPockets);
     }
 
     _transactions.clear();
@@ -145,6 +256,10 @@ class PettyCashStore extends ChangeNotifier {
       _kasbonKey,
       jsonEncode(_kasbons.map((e) => e.toJson()).toList()),
     );
+    await prefs.setString(
+      _pocketsKey,
+      jsonEncode(_pockets.map((e) => e.toJson()).toList()),
+    );
     await prefs.setStringList(_categoriesKey, _categories);
     await prefs.setString(_langKey, _language.name);
   }
@@ -165,6 +280,59 @@ class PettyCashStore extends ChangeNotifier {
     return setLanguage(
       _language == AppLanguage.id ? AppLanguage.en : AppLanguage.id,
     );
+  }
+
+  Future<PocketCard> addPocket({
+    required String name,
+    required PocketType type,
+    required int colorValue,
+  }) async {
+    final card = PocketCard(
+      id: _nextId('pkt'),
+      name: name.trim(),
+      type: type,
+      colorValue: colorValue,
+      isDefault: false,
+    );
+    _pockets.add(card);
+    notifyListeners();
+    await _persist();
+    return card;
+  }
+
+  Future<void> updatePocket({
+    required String id,
+    required String name,
+    required int colorValue,
+  }) async {
+    final idx = _pockets.indexWhere((p) => p.id == id);
+    if (idx == -1) return;
+    _pockets[idx] = _pockets[idx].copyWith(
+      name: name.trim(),
+      colorValue: colorValue,
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  bool canDeletePocket(String id) {
+    final p = getPocketById(id);
+    if (p == null || p.isDefault) return false;
+    final usedInTx = _transactions.any(
+      (t) => t.pocketId == id || t.toPocketId == id,
+    );
+    final usedInKasbon = _kasbons.any(
+      (k) => k.sourcePocketId == id || k.advancePocketId == id,
+    );
+    return !usedInTx && !usedInKasbon;
+  }
+
+  Future<bool> deletePocket(String id) async {
+    if (!canDeletePocket(id)) return false;
+    _pockets.removeWhere((p) => p.id == id);
+    notifyListeners();
+    await _persist();
+    return true;
   }
 
   Future<void> addCategory(String name) async {
@@ -190,6 +358,7 @@ class PettyCashStore extends ChangeNotifier {
     required int amount,
     String receivedFrom = '',
     required String note,
+    String pocketId = PocketCard.defaultOfficeCashId,
     String? receiptPath,
     DateTime? createdAt,
   }) async {
@@ -200,6 +369,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: createdAt ?? DateTime.now(),
         type: TransactionType.topUp,
         fundingSource: FundingSource.officeCash,
+        pocketId: pocketId,
         amount: amount,
         category: 'Dana Kantor',
         receivedFrom: fromText.isEmpty ? null : fromText,
@@ -216,21 +386,60 @@ class PettyCashStore extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> addTransfer({
+    required String fromPocketId,
+    required String toPocketId,
+    required int amount,
+    required String note,
+    DateTime? createdAt,
+  }) async {
+    if (fromPocketId == toPocketId || amount <= 0) return;
+    final fromName = pocketName(fromPocketId);
+    final toName = pocketName(toPocketId);
+    _transactions.add(
+      PettyCashTransaction(
+        id: _nextId('tx'),
+        createdAt: createdAt ?? DateTime.now(),
+        type: TransactionType.transfer,
+        fundingSource: FundingSource.officeCash,
+        pocketId: fromPocketId,
+        toPocketId: toPocketId,
+        amount: amount,
+        category: 'Transfer Kas',
+        note: note.isEmpty ? '$fromName → $toName' : note,
+      ),
+    );
+    _sortAll();
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> addDirectExpense({
     required int amount,
     required FundingSource fundingSource,
     required String category,
     required String note,
+    String? pocketId,
     String? receiptPath,
     bool isDraft = false,
     DateTime? createdAt,
   }) async {
+    final resolvedPocketId = pocketId ??
+        (fundingSource == FundingSource.personalCash
+            ? PocketCard.defaultPersonalAdvanceId
+            : PocketCard.defaultOfficeCashId);
+    final pocket = getPocketById(resolvedPocketId);
+    final resolvedSource = pocket?.type == PocketType.reimbursement
+        ? FundingSource.personalCash
+        : fundingSource;
+
     _transactions.add(
       PettyCashTransaction(
         id: _nextId('tx'),
         createdAt: createdAt ?? DateTime.now(),
         type: TransactionType.expense,
-        fundingSource: fundingSource,
+        fundingSource: resolvedSource,
+        pocketId: resolvedPocketId,
         amount: amount,
         category: category,
         note: note.isEmpty ? (isDraft ? 'Catat kilat (lengkapi nanti)' : '-') : note,
@@ -249,6 +458,7 @@ class PettyCashStore extends ChangeNotifier {
     required String category,
     required String note,
     required FundingSource fundingSource,
+    String? pocketId,
     String? receivedFrom,
     DateTime? createdAt,
     String? receiptPath,
@@ -256,12 +466,19 @@ class PettyCashStore extends ChangeNotifier {
   }) async {
     final idx = _transactions.indexWhere((t) => t.id == txId);
     if (idx == -1) return;
+    final resolvedPocketId = pocketId ?? _transactions[idx].pocketId;
+    final pocket = getPocketById(resolvedPocketId);
+    final resolvedSource = pocket?.type == PocketType.reimbursement
+        ? FundingSource.personalCash
+        : fundingSource;
+
     _transactions[idx] = _transactions[idx].copyWith(
       amount: amount,
       category: category,
       note: note.isEmpty ? '-' : note,
       receivedFrom: receivedFrom ?? _transactions[idx].receivedFrom,
-      fundingSource: fundingSource,
+      fundingSource: resolvedSource,
+      pocketId: resolvedPocketId,
       receiptPath: receiptPath ?? _transactions[idx].receiptPath,
       createdAt: createdAt ?? _transactions[idx].createdAt,
       isDraft: isDraft ?? _transactions[idx].isDraft,
@@ -277,6 +494,7 @@ class PettyCashStore extends ChangeNotifier {
     required String category,
     required String note,
     required FundingSource fundingSource,
+    String? pocketId,
     String? receiptPath,
     DateTime? createdAt,
   }) {
@@ -286,6 +504,7 @@ class PettyCashStore extends ChangeNotifier {
       category: category,
       note: note,
       fundingSource: fundingSource,
+      pocketId: pocketId,
       receiptPath: receiptPath,
       createdAt: createdAt,
       isDraft: false,
@@ -308,9 +527,12 @@ class PettyCashStore extends ChangeNotifier {
 
   Future<void> applyCashOpnameAdjustment({
     required int physicalAmount,
+    String pocketId = PocketCard.defaultOfficeCashId,
     bool asDraft = false,
   }) async {
-    final diff = physicalAmount - officeCashBalance;
+    final pocket = getPocketById(pocketId);
+    final current = pocket == null ? officeCashBalance : getPocketBalance(pocket);
+    final diff = physicalAmount - current;
     if (diff == 0) return;
 
     if (diff < 0) {
@@ -320,6 +542,7 @@ class PettyCashStore extends ChangeNotifier {
           createdAt: DateTime.now(),
           type: TransactionType.expense,
           fundingSource: FundingSource.officeCash,
+          pocketId: pocketId,
           amount: diff.abs(),
           category: 'Penyesuaian Opname',
           note: asDraft
@@ -335,6 +558,7 @@ class PettyCashStore extends ChangeNotifier {
           createdAt: DateTime.now(),
           type: TransactionType.topUp,
           fundingSource: FundingSource.officeCash,
+          pocketId: pocketId,
           amount: diff,
           category: 'Penyesuaian Opname',
           note: 'Selisih lebih saat cek fisik uang tunai',
@@ -346,25 +570,28 @@ class PettyCashStore extends ChangeNotifier {
     await _persist();
   }
 
-  String buildCsvReport() {
+  String buildCsvReport({
+    List<PettyCashTransaction>? txList,
+    List<KasbonRecord>? kasbonList,
+  }) {
+    final txs = txList ?? _transactions;
+    final kbs = kasbonList ?? _kasbons;
     String esc(String v) => '"${v.replaceAll('"', '""')}"';
     final buf = StringBuffer();
     buf.writeln('PETTY CASH MANAGEMENT REPORT');
-    buf.writeln('Office Cash on Hand,$officeCashBalance');
-    buf.writeln('Cash with Team,$activeKasbonTotal');
-    buf.writeln('Personal Advance,$unreimbursedPersonalTotal');
+    for (final p in _pockets) {
+      buf.writeln('${esc(p.name)},${getPocketBalance(p)}');
+    }
     buf.writeln('');
     buf.writeln(
-      'ID,Time,Type,Funding Source,From,Category,Amount,Note,Status,Receipt Link',
+      'ID,Time,Type,Card,From,Category,Amount,Note,Status,Receipt Link',
     );
-    for (final tx in _transactions) {
+    for (final tx in txs) {
       buf.writeln([
         esc(tx.id),
         esc(tx.createdAt.toIso8601String()),
         esc(tx.type.name),
-        esc(tx.fundingSource == FundingSource.officeCash
-            ? 'Kas Kantor'
-            : 'Uang Pribadi'),
+        esc(pocketName(tx.pocketId)),
         esc(tx.receivedFrom ?? ''),
         esc(tx.category),
         tx.amount.toString(),
@@ -377,7 +604,7 @@ class PettyCashStore extends ChangeNotifier {
     buf.writeln(
       'Kasbon ID,Time,Email,Name,Purpose,Initial Amount,Status,Spent,Remaining,Returned',
     );
-    for (final kb in _kasbons) {
+    for (final kb in kbs) {
       buf.writeln([
         esc(kb.id),
         esc(kb.createdAt.toIso8601String()),
@@ -386,8 +613,8 @@ class PettyCashStore extends ChangeNotifier {
         esc(kb.purpose),
         kb.initialAmount.toString(),
         esc(kb.status == KasbonStatus.active ? 'Berjalan' : 'Selesai'),
-        kb.spentAmount.toString(),
-        kb.returnedAmount.toString(),
+        kb.totalUsed.toString(),
+        kb.remainingWithMember.toString(),
         esc(kb.isChangeReturned ? 'Ya' : 'Belum'),
       ].join(','));
     }
@@ -403,21 +630,19 @@ class PettyCashStore extends ChangeNotifier {
     String clean(String v) => v.replaceAll('\t', ' ').replaceAll('\n', ' ');
     final buf = StringBuffer();
     buf.writeln('PETTY CASH MANAGEMENT REPORT');
-    buf.writeln('Kas Kantor di Tangan\t$officeCashBalance');
-    buf.writeln('Uang di Tim\t$activeKasbonTotal');
-    buf.writeln('Talangan Pribadi\t$unreimbursedPersonalTotal');
+    for (final p in _pockets) {
+      buf.writeln('${clean(p.name)}\t${getPocketBalance(p)}');
+    }
     buf.writeln('');
     buf.writeln(
-      'ID\tWaktu\tJenis\tSumber Dana\tDari\tKategori\tNominal\tKeterangan\tStatus',
+      'ID\tWaktu\tJenis\tKartu\tDari\tKategori\tNominal\tKeterangan\tStatus',
     );
     for (final tx in txs) {
       buf.writeln([
         clean(tx.id),
         clean(tx.createdAt.toIso8601String()),
         clean(tx.type.name),
-        clean(tx.fundingSource == FundingSource.officeCash
-            ? 'Kas Kantor'
-            : 'Uang Pribadi'),
+        clean(pocketName(tx.pocketId)),
         clean(tx.receivedFrom ?? ''),
         clean(tx.category),
         tx.amount.toString(),
@@ -457,9 +682,9 @@ class PettyCashStore extends ChangeNotifier {
     if (periodLabel.isNotEmpty) {
       buf.writeln('Periode: $periodLabel');
     }
-    buf.writeln('Kas Kantor di Tangan: $officeCashBalance');
-    buf.writeln('Uang di Tim (Kasbon): $activeKasbonTotal');
-    buf.writeln('Talangan Pribadi: $unreimbursedPersonalTotal');
+    for (final p in _pockets) {
+      buf.writeln('${p.name}: ${getPocketBalance(p)}');
+    }
 
     final totalIn = txs
         .where((t) => t.type == TransactionType.topUp)
@@ -488,6 +713,8 @@ class PettyCashStore extends ChangeNotifier {
     String memberName = '',
     required int amount,
     required String purpose,
+    String sourcePocketId = PocketCard.defaultOfficeCashId,
+    String advancePocketId = PocketCard.defaultTeamAdvanceId,
     String? receiptPath,
     DateTime? createdAt,
   }) async {
@@ -505,6 +732,8 @@ class PettyCashStore extends ChangeNotifier {
         purpose: purpose,
         initialAmount: amount,
         status: KasbonStatus.active,
+        sourcePocketId: sourcePocketId,
+        advancePocketId: advancePocketId,
         receiptPath: receiptPath,
       ),
     );
@@ -516,6 +745,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: now,
         type: TransactionType.kasbonOut,
         fundingSource: FundingSource.officeCash,
+        pocketId: sourcePocketId,
         amount: amount,
         category: 'Kasbon Tim',
         note: 'Kasbon ke $targetLabel ($purpose)',
@@ -664,6 +894,7 @@ class PettyCashStore extends ChangeNotifier {
           createdAt: now,
           type: TransactionType.kasbonReturn,
           fundingSource: FundingSource.officeCash,
+          pocketId: existing.sourcePocketId,
           amount: returnedAmount,
           category: 'Kembalian Kasbon',
           note: 'Kembalian kasbon dari ${existing.displayTarget}',
@@ -679,6 +910,9 @@ class PettyCashStore extends ChangeNotifier {
           createdAt: now,
           type: TransactionType.expense,
           fundingSource: shortfallSource,
+          pocketId: shortfallSource == FundingSource.personalCash
+              ? PocketCard.defaultPersonalAdvanceId
+              : existing.sourcePocketId,
           amount: shortfall,
           category: 'Tambahan Kasbon',
           note:
@@ -707,6 +941,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: DateTime.now(),
         type: TransactionType.kasbonReturn,
         fundingSource: FundingSource.officeCash,
+        pocketId: existing.sourcePocketId,
         amount: existing.pendingChange,
         category: 'Kembalian Kasbon',
         note: 'Kembalian kasbon dari ${existing.displayTarget}',
@@ -719,7 +954,10 @@ class PettyCashStore extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> reimburseAllPersonal({required bool payFromOfficeCash}) async {
+  Future<void> reimburseAllPersonal({
+    required bool payFromOfficeCash,
+    String sourcePocketId = PocketCard.defaultOfficeCashId,
+  }) async {
     final pending = unreimbursedPersonalExpenses;
     if (pending.isEmpty) return;
 
@@ -743,10 +981,13 @@ class PettyCashStore extends ChangeNotifier {
           fundingSource: payFromOfficeCash
               ? FundingSource.officeCash
               : FundingSource.personalCash,
+          pocketId: payFromOfficeCash
+              ? sourcePocketId
+              : PocketCard.defaultPersonalAdvanceId,
           amount: total,
           category: 'Ganti Talangan',
           note: payFromOfficeCash
-              ? 'Ganti talangan pribadi dari Kas Kantor'
+              ? 'Ganti talangan pribadi dari ${pocketName(sourcePocketId)}'
               : 'Talangan pribadi diganti langsung oleh kantor',
           isReimbursed: true,
         ),
@@ -769,6 +1010,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: now.subtract(const Duration(days: 2)),
         type: TransactionType.topUp,
         fundingSource: FundingSource.officeCash,
+        pocketId: PocketCard.defaultOfficeCashId,
         amount: 2000000,
         category: 'Dana Kantor',
         receivedFrom: 'Finance Kantor',
@@ -779,6 +1021,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: now.subtract(const Duration(days: 1, hours: 3)),
         type: TransactionType.expense,
         fundingSource: FundingSource.officeCash,
+        pocketId: PocketCard.defaultOfficeCashId,
         amount: 125000,
         category: 'ATK',
         note: 'Beli kertas A4 & tinta printer',
@@ -788,6 +1031,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: now.subtract(const Duration(hours: 6)),
         type: TransactionType.expense,
         fundingSource: FundingSource.personalCash,
+        pocketId: PocketCard.defaultPersonalAdvanceId,
         amount: 65000,
         category: 'Konsumsi',
         note: 'Air mineral & snack rapat (pakai uang pribadi)',
@@ -797,6 +1041,7 @@ class PettyCashStore extends ChangeNotifier {
         createdAt: now.subtract(const Duration(hours: 2)),
         type: TransactionType.kasbonOut,
         fundingSource: FundingSource.officeCash,
+        pocketId: PocketCard.defaultOfficeCashId,
         amount: 300000,
         category: 'Kasbon Tim',
         note: 'Kasbon ke Budi (budi@kantor.com) (Beli perlengkapan gudang)',
@@ -813,6 +1058,8 @@ class PettyCashStore extends ChangeNotifier {
         purpose: 'Beli perlengkapan gudang',
         initialAmount: 300000,
         status: KasbonStatus.active,
+        sourcePocketId: PocketCard.defaultOfficeCashId,
+        advancePocketId: PocketCard.defaultTeamAdvanceId,
       ),
     );
 
@@ -824,6 +1071,9 @@ class PettyCashStore extends ChangeNotifier {
   Future<void> clearAll() async {
     _transactions.clear();
     _kasbons.clear();
+    _pockets
+      ..clear()
+      ..addAll(defaultPockets);
     notifyListeners();
     await _persist();
   }

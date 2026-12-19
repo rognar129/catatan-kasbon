@@ -270,12 +270,18 @@ Future<void> showQuickDraftSheet(
 
 Future<void> showTopUpSheet(
   BuildContext context,
-  PettyCashStore store,
-) async {
+  PettyCashStore store, {
+  String? initialPocketId,
+}) async {
   final s = store.s;
   final amountCtrl = TextEditingController();
   final fromCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
+  final wallets = store.cashWalletPockets;
+  var pocketId = initialPocketId != null &&
+          wallets.any((w) => w.id == initialPocketId)
+      ? initialPocketId
+      : wallets.first.id;
   var selectedDate = DateTime.now();
   String? receiptPath;
 
@@ -312,6 +318,25 @@ Future<void> showTopUpSheet(
                       prefixText: 'Rp ',
                       border: const OutlineInputBorder(),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: pocketId,
+                    decoration: InputDecoration(
+                      labelText: s.toCardLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: wallets
+                        .map(
+                          (w) => DropdownMenuItem(
+                            value: w.id,
+                            child: Text(w.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => pocketId = val);
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -361,6 +386,7 @@ Future<void> showTopUpSheet(
                       if (amount <= 0) return;
                       await store.addTopUp(
                         amount: amount,
+                        pocketId: pocketId,
                         receivedFrom: fromCtrl.text.trim(),
                         note: noteCtrl.text.trim(),
                         receiptPath: receiptPath,
@@ -382,12 +408,17 @@ Future<void> showTopUpSheet(
 
 Future<void> showDirectExpenseSheet(
   BuildContext context,
-  PettyCashStore store,
-) async {
+  PettyCashStore store, {
+  String? initialPocketId,
+}) async {
   final s = store.s;
   final amountCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
-  var source = FundingSource.officeCash;
+  final selectable = store.expenseSelectablePockets;
+  var pocketId = initialPocketId != null &&
+          selectable.any((p) => p.id == initialPocketId)
+      ? initialPocketId
+      : selectable.first.id;
   var category = store.categories.first;
   var selectedDate = DateTime.now();
   String? receiptPath;
@@ -430,20 +461,23 @@ Future<void> showDirectExpenseSheet(
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SegmentedButton<FundingSource>(
-                    segments: [
-                      ButtonSegment(
-                        value: FundingSource.officeCash,
-                        label: Text(s.officeCashSource),
-                      ),
-                      ButtonSegment(
-                        value: FundingSource.personalCash,
-                        label: Text(s.personalCashSource),
-                      ),
-                    ],
-                    selected: {source},
-                    onSelectionChanged: (val) =>
-                        setState(() => source = val.first),
+                  DropdownButtonFormField<String>(
+                    initialValue: pocketId,
+                    decoration: InputDecoration(
+                      labelText: s.selectCardLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: selectable
+                        .map(
+                          (p) => DropdownMenuItem(
+                            value: p.id,
+                            child: Text(p.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => pocketId = val);
+                    },
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -514,9 +548,15 @@ Future<void> showDirectExpenseSheet(
                     onPressed: () async {
                       final amount = _parseAmount(amountCtrl.text);
                       if (amount <= 0) return;
+                      final selectedPocket = store.getPocketById(pocketId);
+                      final source =
+                          selectedPocket?.type == PocketType.reimbursement
+                              ? FundingSource.personalCash
+                              : FundingSource.officeCash;
                       await store.addDirectExpense(
                         amount: amount,
                         fundingSource: source,
+                        pocketId: pocketId,
                         category: category,
                         note: noteCtrl.text.trim(),
                         receiptPath: receiptPath,
@@ -545,6 +585,10 @@ Future<void> showAddKasbonSheet(
   final nameCtrl = TextEditingController();
   final amountCtrl = TextEditingController();
   final purposeCtrl = TextEditingController();
+  final wallets = store.cashWalletPockets;
+  final advances = store.advancePockets;
+  var sourcePocketId = wallets.first.id;
+  var advancePocketId = advances.first.id;
   var selectedDate = DateTime.now();
   String? receiptPath;
 
@@ -601,6 +645,46 @@ Future<void> showAddKasbonSheet(
                     ),
                   ),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: sourcePocketId,
+                    decoration: InputDecoration(
+                      labelText: s.fromCardLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: wallets
+                        .map(
+                          (w) => DropdownMenuItem(
+                            value: w.id,
+                            child: Text(w.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => sourcePocketId = val);
+                    },
+                  ),
+                  if (advances.length > 1) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: advancePocketId,
+                      decoration: InputDecoration(
+                        labelText: s.toCardLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: advances
+                          .map(
+                            (a) => DropdownMenuItem(
+                              value: a.id,
+                              child: Text(a.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => advancePocketId = val);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   TextField(
                     controller: purposeCtrl,
                     decoration: InputDecoration(
@@ -645,6 +729,8 @@ Future<void> showAddKasbonSheet(
                         memberName: nameCtrl.text.trim(),
                         amount: amount,
                         purpose: purpose.isEmpty ? '-' : purpose,
+                        sourcePocketId: sourcePocketId,
+                        advancePocketId: advancePocketId,
                         receiptPath: receiptPath,
                         createdAt: selectedDate,
                       );
@@ -1849,4 +1935,295 @@ class _ReceiptPreview extends StatelessWidget {
       },
     );
   }
+}
+
+const _pocketColors = [
+  0xFF00796B,
+  0xFF1565C0,
+  0xFF3949AB,
+  0xFF2E7D32,
+  0xFFD84315,
+  0xFF6A1B9A,
+];
+
+Future<void> showPocketFormSheet(
+  BuildContext context,
+  PettyCashStore store, {
+  PocketCard? existing,
+}) async {
+  final s = store.s;
+  final nameCtrl = TextEditingController(text: existing?.name ?? '');
+  var selectedType = existing?.type ?? PocketType.cashWallet;
+  var selectedColor = existing?.colorValue ?? _pocketColors.first;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          final canDelete =
+              existing != null && store.canDeletePocket(existing.id);
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    existing == null ? s.addCard : s.editCard,
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nameCtrl,
+                    autofocus: existing == null,
+                    decoration: InputDecoration(
+                      labelText: s.cardNameLabel,
+                      hintText: 'mis. Event Go To Jungle (Bank)',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  if (existing == null) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<PocketType>(
+                      initialValue: selectedType,
+                      decoration: InputDecoration(
+                        labelText: s.cardTypeLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: PocketType.cashWallet,
+                          child: Text(s.typeCashWallet),
+                        ),
+                        DropdownMenuItem(
+                          value: PocketType.advance,
+                          child: Text(s.typeAdvance),
+                        ),
+                        DropdownMenuItem(
+                          value: PocketType.reimbursement,
+                          child: Text(s.typeReimbursement),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => selectedType = val);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    children: _pocketColors
+                        .map(
+                          (c) => InkWell(
+                            onTap: () => setState(() => selectedColor = c),
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: Color(c),
+                              child: selectedColor == c
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: Colors.white,
+                                      size: 18,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      if (canDelete) ...[
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await store.deletePocket(existing.id);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                          icon: const Icon(Icons.delete_outline),
+                          label: Text(s.delete),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () async {
+                            final name = nameCtrl.text.trim();
+                            if (name.isEmpty) return;
+                            if (existing == null) {
+                              await store.addPocket(
+                                name: name,
+                                type: selectedType,
+                                colorValue: selectedColor,
+                              );
+                            } else {
+                              await store.updatePocket(
+                                id: existing.id,
+                                name: name,
+                                colorValue: selectedColor,
+                              );
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                          child: Text(s.save),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+Future<void> showTransferSheet(
+  BuildContext context,
+  PettyCashStore store,
+) async {
+  final s = store.s;
+  final wallets = store.cashWalletPockets;
+  if (wallets.length < 2) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          s.isEn
+              ? 'Add another Cash / Bank card first to transfer funds.'
+              : 'Tambahkan minimal 1 kartu Kas / Bank lagi untuk pindah saldo.',
+        ),
+      ),
+    );
+    return;
+  }
+
+  final amountCtrl = TextEditingController();
+  final noteCtrl = TextEditingController();
+  var fromId = wallets[0].id;
+  var toId = wallets[1].id;
+  var selectedDate = DateTime.now();
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    s.transferTitle,
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    initialValue: fromId,
+                    decoration: InputDecoration(
+                      labelText: s.fromCardLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: wallets
+                        .map(
+                          (w) => DropdownMenuItem(
+                            value: w.id,
+                            child: Text(w.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => fromId = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: toId,
+                    decoration: InputDecoration(
+                      labelText: s.toCardLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: wallets
+                        .map(
+                          (w) => DropdownMenuItem(
+                            value: w.id,
+                            child: Text(w.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => toId = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: s.amountLabel,
+                      prefixText: 'Rp ',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: InputDecoration(
+                      labelText: s.noteLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _dateTimePickerTile(
+                    ctx,
+                    s,
+                    selectedDate,
+                    (d) => setState(() => selectedDate = d),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () async {
+                      final amount = _parseAmount(amountCtrl.text);
+                      if (amount <= 0 || fromId == toId) return;
+                      await store.addTransfer(
+                        fromPocketId: fromId,
+                        toPocketId: toId,
+                        amount: amount,
+                        note: noteCtrl.text.trim(),
+                        createdAt: selectedDate,
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: Text(s.save),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
 }

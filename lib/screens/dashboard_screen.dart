@@ -157,6 +157,86 @@ class DashboardScreen extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(s.cardsTitle, style: theme.textTheme.titleSmall),
+            TextButton.icon(
+              onPressed: () => showPocketFormSheet(context, store),
+              icon: const Icon(Icons.add_card_outlined, size: 18),
+              label: Text(s.addCard),
+            ),
+          ],
+        ),
+        if (store.pockets.where((p) => !p.isDefault).isNotEmpty) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: store.pockets.where((p) => !p.isDefault).map((pocket) {
+                final color = Color(pocket.colorValue);
+                final bal = store.getPocketBalance(pocket);
+                return Container(
+                  width: 190,
+                  margin: const EdgeInsets.only(right: 10),
+                  child: Card(
+                    elevation: 0,
+                    color: color.withValues(alpha: 0.12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => showPocketFormSheet(
+                        context,
+                        store,
+                        existing: pocket,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 6,
+                                  backgroundColor: color,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    pocket.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              formatRupiah(bal),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              pocket.type == PocketType.cashWallet
+                                  ? s.typeCashWallet
+                                  : pocket.type == PocketType.advance
+                                      ? s.typeAdvance
+                                      : s.typeReimbursement,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
         if (drafts.isNotEmpty) ...[
           const SizedBox(height: 12),
           Card(
@@ -200,7 +280,7 @@ class DashboardScreen extends StatelessWidget {
                 onTap: () => showTopUpSheet(context, store),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: _QuickActionTile(
                 icon: Icons.shopping_bag_outlined,
@@ -211,7 +291,7 @@ class DashboardScreen extends StatelessWidget {
                 onTap: () => showDirectExpenseSheet(context, store),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: _QuickActionTile(
                 icon: Icons.group_add_outlined,
@@ -220,6 +300,17 @@ class DashboardScreen extends StatelessWidget {
                 foregroundColor: Colors.indigo.shade800,
                 iconColor: Colors.indigo.shade700,
                 onTap: () => showAddKasbonSheet(context, store),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickActionTile(
+                icon: Icons.swap_horiz,
+                label: s.transfer,
+                backgroundColor: Colors.blue.shade50,
+                foregroundColor: Colors.blue.shade800,
+                iconColor: Colors.blue.shade700,
+                onTap: () => showTransferSheet(context, store),
               ),
             ),
           ],
@@ -273,11 +364,8 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = store.s;
     final isIncoming = tx.type == TransactionType.topUp ||
         tx.type == TransactionType.kasbonReturn;
-    final isPersonal = tx.fundingSource == FundingSource.personalCash &&
-        tx.type == TransactionType.expense;
 
     return Card(
       elevation: 0,
@@ -291,7 +379,7 @@ class _TransactionTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${tx.category} • ${isPersonal ? s.personalCashSource : s.officeCashSource}\n'
+          '${tx.category} • ${store.pocketName(tx.pocketId)}\n'
           '${formatShortDate(tx.createdAt)}${tx.isDraft ? ' • DRAFT' : ''}',
         ),
         isThreeLine: true,
