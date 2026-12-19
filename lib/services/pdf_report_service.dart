@@ -32,7 +32,7 @@ class PdfReportService {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Periode: $periodLabel  •  Dicetak: ${formatShortDate(DateTime.now())}',
+            'Periode: $periodLabel  |  Dicetak: ${formatShortDate(DateTime.now())}',
             style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
           ),
           pw.Divider(height: 20),

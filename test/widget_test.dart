@@ -197,6 +197,7 @@ void main() {
     expect(store.transactionsForPocket(jungleCard.id).length, 2);
 
     // Default cards can also be deleted when unused
+    SharedPreferences.setMockInitialValues({});
     final freshStore = PettyCashStore();
     await freshStore.load();
     final deletedDefault = await freshStore.deletePocket(
