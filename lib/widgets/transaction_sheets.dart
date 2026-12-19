@@ -1700,16 +1700,6 @@ Future<void> showKasbonDetailSheet(
                     _ReceiptPreview(receiptPath: current.settlementReceiptPath!),
                   ],
                   const SizedBox(height: 18),
-                  if (existing != null && !canDelete)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        s.isEn
-                            ? 'Card cannot be deleted while it still has transactions or is the last card.'
-                            : 'Kartu tidak bisa dihapus jika masih memiliki transaksi atau merupakan kartu terakhir.',
-                        style: Theme.of(ctx).textTheme.bodySmall,
-                      ),
-                    ),
                   Row(
                     children: [
                       OutlinedButton.icon(
